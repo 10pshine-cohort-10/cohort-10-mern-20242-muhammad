@@ -7,7 +7,13 @@ if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
 }
 
 const logger = require('./src/config/logger');
+const { ensureNotesSchemaColumns } = require('./src/models/notesModel');
 
+/**
+ * Handle uncaught exceptions gracefully.
+ * @param {Error} err
+ * @returns {void}
+ */
 process.on('uncaughtException', (err) => {
   logger.error({ err }, 'Uncaught Exception — shutting down');
   process.exit(1);
@@ -17,29 +23,64 @@ const app = require('./src/app');
 
 const PORT = process.env.PORT || 5000;
 
-const server = app.listen(PORT, () => {
-  logger.info({ port: PORT, env: process.env.NODE_ENV || 'development' }, 'Server started');
-});
+/** @type {import('http').Server | null} */
+let server = null;
 
+/**
+ * Initialize schema compatibility and start the HTTP server.
+ * @returns {Promise<void>}
+ */
+async function startServer() {
+  try {
+    await ensureNotesSchemaColumns();
+  } catch (err) {
+    logger.warn({ err }, 'Notes schema initialization check failed during startup');
+  }
+
+  server = app.listen(PORT, () => {
+    logger.info({ port: PORT, env: process.env.NODE_ENV || 'development' }, 'Server started');
+  });
+}
+
+startServer();
+
+/**
+ * Graceful shutdown on SIGTERM signal.
+ * @returns {void}
+ */
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received, shutting down gracefully');
   /** @type {ReturnType<typeof setTimeout>} */
   const timer = setTimeout(() => process.exit(0), 5000);
   timer.unref();
-  server.close(() => {
-    clearTimeout(timer);
-    logger.info('Server closed');
+  if (server) {
+    server.close(() => {
+      clearTimeout(timer);
+      logger.info('Server closed');
+      process.exit(0);
+    });
+  } else {
     process.exit(0);
-  });
+  }
 });
 
+/**
+ * Handle unhandled promise rejections gracefully.
+ * @param {unknown} reason
+ * @param {Promise<unknown>} promise
+ * @returns {void}
+ */
 process.on('unhandledRejection', (reason, promise) => {
   logger.error({ err: reason, promise }, 'Unhandled Rejection — shutting down');
   /** @type {ReturnType<typeof setTimeout>} */
   const timer = setTimeout(() => process.exit(1), 5000);
   timer.unref();
-  server.close(() => {
-    clearTimeout(timer);
+  if (server) {
+    server.close(() => {
+      clearTimeout(timer);
+      process.exit(1);
+    });
+  } else {
     process.exit(1);
-  });
+  }
 });

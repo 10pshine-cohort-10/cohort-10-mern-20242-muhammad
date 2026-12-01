@@ -82,26 +82,21 @@ const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => 
         </span>
         <button
           type="button"
-          onClick={() => {
-            setPinnedOnly(false);
-            setFavoriteOnly(false);
-          }}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${
-            !pinnedOnly && !favoriteOnly
-              ? 'bg-accent-soft text-accent border-accent/30'
-              : 'bg-canvas text-muted border-subtle hover:text-primary'
-          }`}
+          onClick={() => onFilterSelect?.('all')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${!pinnedOnly && !favoriteOnly
+            ? 'bg-accent-soft text-accent border-accent/30'
+            : 'bg-canvas text-muted border-subtle hover:text-primary'
+            }`}
         >
           All Notes
         </button>
         <button
           type="button"
           onClick={handleTogglePinned}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${
-            pinnedOnly
-              ? 'bg-accent-soft text-accent border-accent/30'
-              : 'bg-canvas text-muted border-subtle hover:text-primary'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${pinnedOnly
+            ? 'bg-accent-soft text-accent border-accent/30'
+            : 'bg-canvas text-muted border-subtle hover:text-primary'
+            }`}
         >
           <Pin size={14} strokeWidth={1.75} />
           <span>Pinned Only</span>
@@ -109,11 +104,10 @@ const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => 
         <button
           type="button"
           onClick={handleToggleFavorite}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${
-            favoriteOnly
-              ? 'bg-accent-soft text-accent border-accent/30'
-              : 'bg-canvas text-muted border-subtle hover:text-primary'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors duration-150 ${favoriteOnly
+            ? 'bg-accent-soft text-accent border-accent/30'
+            : 'bg-canvas text-muted border-subtle hover:text-primary'
+            }`}
         >
           <Star size={14} strokeWidth={1.75} />
           <span>Favorites</span>

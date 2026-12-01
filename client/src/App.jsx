@@ -15,44 +15,60 @@ import ProfilePage from './pages/ProfilePage';
 
 function AppRoutes() {
   const [commandOpen, setCommandOpen] = useState(false);
-  const [paletteNotes, setPaletteNotes] = useState([]);
-  const { isAuthenticated } = useAuth();
+  const [paletteState, setPaletteState] = useState({ userId: null, notes: [] });
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!commandOpen || !isAuthenticated) return;
+    if (!isAuthenticated || !user?.id) {
+      setPaletteState({ userId: null, notes: [] });
+      setCommandOpen(false);
+      return undefined;
+    }
+
+    if (!commandOpen) return undefined;
+
     let ignore = false;
+    const currentUserId = user.id;
     notesService
       .getNotes({ limit: 20 })
       .then((res) => {
         if (!ignore) {
-          setPaletteNotes(res?.data?.data?.notes || []);
+          setPaletteState({
+            userId: currentUserId,
+            notes: res?.data?.data?.notes || [],
+          });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       ignore = true;
     };
-  }, [commandOpen, isAuthenticated]);
+  }, [commandOpen, isAuthenticated, user?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandOpen((prev) => !prev);
+        if (isAuthenticated) {
+          setCommandOpen((prev) => !prev);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isAuthenticated]);
+
+  const scopedPaletteNotes =
+    isAuthenticated && user?.id && paletteState.userId === user.id ? paletteState.notes : [];
 
   return (
     <div className="min-h-screen bg-canvas text-primary transition-colors duration-200">
       <Navbar onOpenCommandPalette={() => setCommandOpen(true)} />
       <CommandPalette
-        isOpen={commandOpen}
+        isOpen={isAuthenticated && commandOpen}
         onClose={() => setCommandOpen(false)}
-        notes={paletteNotes}
+        notes={scopedPaletteNotes}
         onNewNote={() => navigate('/dashboard?new=1')}
       />
       <main>

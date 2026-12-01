@@ -21,6 +21,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
       previousFocusRef.current = document.activeElement;
       setQuery('');
       setActiveIndex(0);
+      inputRef.current?.focus();
       return () => {
         if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
           previousFocusRef.current.focus();
@@ -143,7 +144,6 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
           <input
             ref={inputRef}
             type="text"
-            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Type a command or search notes..."
@@ -171,11 +171,10 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
                   key={item.id}
                   type="button"
                   onClick={item.onSelect}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
-                    isSelected
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-primary hover:bg-canvas'
-                  }`}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${isSelected
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-primary hover:bg-canvas'
+                    }`}
                 >
                   <span className="flex items-center gap-2.5 truncate">
                     <Icon size={16} strokeWidth={1.75} aria-hidden="true" />

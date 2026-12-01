@@ -11,8 +11,13 @@ const FOCUSABLE_SELECTOR =
  * @returns {JSX.Element | null}
  */
 const Modal = ({ isOpen, onClose, title, children }) => {
-  const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const previousFocusRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const dialogRef = useRef(/** @type {HTMLDivElement | null} */(null));
+  const previousFocusRef = useRef(/** @type {HTMLElement | null} */(null));
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -30,9 +35,9 @@ const Modal = ({ isOpen, onClose, title, children }) => {
     }
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && onClose) {
+      if (e.key === 'Escape' && onCloseRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -61,7 +66,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
