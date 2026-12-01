@@ -316,7 +316,11 @@ function buildPdfBuffer(title, bodyText) {
       const doc = new PDFDocument({ margin: 50, size: 'LETTER' });
       /** @type {Buffer[]} */
       const chunks = [];
-      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on(
+        'data',
+        /** @param {Buffer} chunk */
+        (chunk) => chunks.push(chunk)
+      );
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 

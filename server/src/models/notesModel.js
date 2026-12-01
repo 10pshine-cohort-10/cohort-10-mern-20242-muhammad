@@ -318,51 +318,6 @@ async function ensureNotesSchemaColumns() {
       []
     );
     const existing = new Set(
-      /** @type {Array<{ COLUMN_NAME: string }>} */(rows).map((r) => r.COLUMN_NAME)
-    );
-
-    /** @type {Array<{ name: string, ddl: string }>} */
-    const requiredColumns = [
-      {
-        name: 'category',
-        ddl: "ALTER TABLE notes ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General'",
-      },
-      {
-        name: 'tags',
-        ddl: "ALTER TABLE notes ADD COLUMN tags VARCHAR(255) NOT NULL DEFAULT ''",
-      },
-      {
-        name: 'is_favorite',
-        ddl: 'ALTER TABLE notes ADD COLUMN is_favorite TINYINT(1) NOT NULL DEFAULT 0',
-      },
-    ];
-
-    for (const col of requiredColumns) {
-      if (!existing.has(col.name)) {
-        await query(col.ddl, []);
-      }
-    }
-  } catch (err) {
-    throw err;
-  }
-}
-
-/**
- * Ensure existing notes tables have category, tags, and is_favorite columns
- * before notes routes handle requests. Leaves current-schema tables unchanged.
- * @returns {Promise<void>}
- */
-async function ensureNotesSchemaColumns() {
-  try {
-    const [rows] = await query(
-      `SELECT COLUMN_NAME
-       FROM INFORMATION_SCHEMA.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE()
-         AND TABLE_NAME = 'notes'
-         AND COLUMN_NAME IN ('category', 'tags', 'is_favorite')`,
-      []
-    );
-    const existing = new Set(
       /** @type {Array<{ COLUMN_NAME: string }>} */ (rows).map((r) => r.COLUMN_NAME)
     );
 

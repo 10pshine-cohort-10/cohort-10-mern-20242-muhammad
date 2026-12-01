@@ -34,7 +34,8 @@ async function startServer() {
   try {
     await ensureNotesSchemaColumns();
   } catch (err) {
-    logger.warn({ err }, 'Notes schema initialization check failed during startup');
+    logger.error({ err }, 'Notes schema initialization failed — shutting down');
+    process.exit(1);
   }
 
   server = app.listen(PORT, () => {
