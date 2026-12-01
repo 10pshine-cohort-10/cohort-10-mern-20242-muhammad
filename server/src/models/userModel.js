@@ -90,11 +90,18 @@ async function create({ name, username, email, password_hash }) {
 }
 
 /**
+ * @typedef {Object} UpdateProfileData
+ * @property {string | null} username
+ * @property {string | null} email
+ */
+
+/**
  * Update user profile (username and/or email).
  * Pass null for a field to retain its current database value (via COALESCE).
  * @param {number} id
- * @param {{ username: string|null, email: string|null }} data
- * @param {object} [connection]
+ * @param {UpdateProfileData} data
+ * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
+ * @returns {Promise<void>}
  */
 async function updateProfile(id, { username, email }, connection = null) {
   try {
@@ -115,7 +122,8 @@ async function updateProfile(id, { username, email }, connection = null) {
  * Update user password hash.
  * @param {number} id
  * @param {string} password_hash
- * @param {object} [connection]
+ * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
+ * @returns {Promise<void>}
  */
 async function updatePassword(id, password_hash, connection = null) {
   try {

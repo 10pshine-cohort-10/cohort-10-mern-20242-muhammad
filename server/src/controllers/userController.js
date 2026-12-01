@@ -79,10 +79,23 @@ async function getProfile(req, res, next) {
 }
 
 /**
+ * @typedef {Object} UpdateProfileBody
+ * @property {string} [username]
+ * @property {string} [email]
+ * @property {string} [currentPassword]
+ * @property {string} [newPassword]
+ */
+
+/**
  * PUT /api/users/profile
+ * @param {import('express').Request<{}, {}, UpdateProfileBody> & { user: { userId: number, email: string } }} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function updateProfile(req, res, next) {
   try {
+    /** @type {UpdateProfileBody} */
     const { username, email, currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
@@ -125,20 +138,25 @@ async function updateProfile(req, res, next) {
 
     // Atomically execute profile update and password update within transaction
     // Pass null for omitted fields — COALESCE in SQL retains the current DB value
-    await db.transaction(async (conn) => {
-      await userModel.updateProfile(
-        userId,
-        {
-          username: username || null,
-          email: isEmailChanging ? email : null,
-        },
-        conn
-      );
+    /** @type {{ username: string | null, email: string | null }} */
+    const profilePayload = {
+      username: username || null,
+      email: isEmailChanging ? /** @type {string} */ (email) : null,
+    };
 
-      if (isPasswordChanging && newHash) {
-        await userModel.updatePassword(userId, newHash, conn);
+    await db.transaction(
+      /**
+       * @param {import('mysql2/promise').PoolConnection} conn
+       * @returns {Promise<void>}
+       */
+      async (conn) => {
+        await userModel.updateProfile(userId, profilePayload, conn);
+
+        if (isPasswordChanging && newHash) {
+          await userModel.updatePassword(userId, newHash, conn);
+        }
       }
-    });
+    );
     const updatedUser = await userModel.findById(userId);
     logger.info({ event: 'user.profile.updated', userId }, 'User profile updated successfully');
     return res.json({
