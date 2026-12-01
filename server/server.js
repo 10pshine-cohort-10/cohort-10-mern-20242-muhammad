@@ -4,7 +4,7 @@ require('dotenv').config();
 const logger = require('./src/config/logger');
 
 // Validate required environment variables at startup — before loading the app
-if (!process.env.JWT_SECRET) {
+if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
   logger.error('JWT_SECRET is missing or empty. Set it before starting the server.');
   process.exit(1);
 }
@@ -34,6 +34,7 @@ const server = app.listen(PORT, () => {
  */
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received, shutting down gracefully');
+  /** @type {ReturnType<typeof setTimeout>} */
   const timer = setTimeout(() => {
     logger.error('Forced shutdown due to timeout');
     process.exit(1);
@@ -56,6 +57,7 @@ process.on('SIGTERM', () => {
 process.on('unhandledRejection', (reason, promise) => {
   const errorObj = reason instanceof Error ? reason : new Error(String(reason));
   logger.error({ err: errorObj, promise }, 'Unhandled Rejection — shutting down');
+  /** @type {ReturnType<typeof setTimeout>} */
   const timer = setTimeout(() => {
     logger.error('Forced shutdown due to timeout');
     process.exit(1);
