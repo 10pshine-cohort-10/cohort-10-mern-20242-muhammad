@@ -94,13 +94,18 @@ async function create({ name, username, email, password_hash }) {
  * Pass null for a field to retain its current database value (via COALESCE).
  * @param {number} id
  * @param {{ username: string|null, email: string|null }} data
+ * @param {object} [connection]
  */
-async function updateProfile(id, { username, email }) {
+async function updateProfile(id, { username, email }, connection = null) {
   try {
-    await query(
-      'UPDATE users SET username = COALESCE(?, username), email = COALESCE(?, email), updated_at = NOW() WHERE id = ?',
-      [username, email, id]
-    );
+    const sql =
+      'UPDATE users SET username = COALESCE(?, username), email = COALESCE(?, email), updated_at = NOW() WHERE id = ?';
+    const params = [username ?? null, email ?? null, id];
+    if (connection) {
+      await connection.execute(sql, params);
+    } else {
+      await query(sql, params);
+    }
   } catch (err) {
     throw err;
   }
@@ -110,13 +115,17 @@ async function updateProfile(id, { username, email }) {
  * Update user password hash.
  * @param {number} id
  * @param {string} password_hash
+ * @param {object} [connection]
  */
-async function updatePassword(id, password_hash) {
+async function updatePassword(id, password_hash, connection = null) {
   try {
-    await query(
-      'UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?',
-      [password_hash, id]
-    );
+    const sql = 'UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?';
+    const params = [password_hash, id];
+    if (connection) {
+      await connection.execute(sql, params);
+    } else {
+      await query(sql, params);
+    }
   } catch (err) {
     throw err;
   }
