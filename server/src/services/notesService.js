@@ -1,8 +1,13 @@
 'use strict';
 
+const path = require('path');
+const PDFDocument = require('pdfkit');
 const notesModel = require('../models/notesModel');
 const { sanitizePlainText, sanitizeRichContent } = require('../utils/sanitize');
 const AppError = require('../utils/AppError');
+
+const FONT_REGULAR_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
+const FONT_BOLD_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -73,6 +78,17 @@ function toFlag(value) {
 }
 
 /**
+ * @typedef {Object} CreateNoteInput
+ * @property {number} user_id
+ * @property {string} title
+ * @property {string} content
+ * @property {string} [category]
+ * @property {string} [tags]
+ * @property {number} is_pinned
+ * @property {number} [is_favorite]
+ */
+
+/**
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
@@ -86,7 +102,7 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
     }
     const cleanContent = sanitizeRichContent(content || '');
 
-    /** @type {any} */
+    /** @type {CreateNoteInput} */
     const createPayload = {
       user_id: userId,
       title: cleanTitle,
@@ -275,47 +291,52 @@ async function deleteNote(noteId, userId) {
 }
 
 /**
- * Build a minimal valid single-page PDF buffer from plain text lines.
+ * Escape raw HTML special characters so imported text remains literal and non-executable.
+ * @param {string} str
+ * @returns {string}
+ */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Build a Unicode-capable multi-page PDF buffer with automatic line wrapping.
  * @param {string} title
  * @param {string} bodyText
- * @returns {Buffer}
+ * @returns {Promise<Buffer>}
  */
-function buildSimplePdfBuffer(title, bodyText) {
-  const escapePdfText = (str) =>
-    String(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+function buildPdfBuffer(title, bodyText) {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ margin: 50, size: 'LETTER' });
+      /** @type {Buffer[]} */
+      const chunks = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
 
-  const rawLines = [title, '', ...String(bodyText || '').split(/\r?\n/)];
-  const lines = rawLines.slice(0, 45).map((line) => line.slice(0, 95));
+      doc.registerFont('DejaVu', path.resolve(FONT_REGULAR_PATH));
+      doc.registerFont('DejaVu-Bold', path.resolve(FONT_BOLD_PATH));
 
-  const streamOps = ['BT', '/F1 12 Tf', '50 750 Td', '16 TL'];
-  lines.forEach((line, idx) => {
-    const safeLine = escapePdfText(line);
-    streamOps.push(idx === 0 ? `(${safeLine}) Tj` : `T* (${safeLine}) Tj`);
+      doc.font('DejaVu-Bold').fontSize(16).text(String(title || ''), {
+        align: 'left',
+      });
+      doc.moveDown(0.75);
+      doc.font('DejaVu').fontSize(11).text(String(bodyText || ''), {
+        align: 'left',
+        lineGap: 4,
+      });
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
   });
-  streamOps.push('ET');
-  const contentStream = streamOps.join('\n');
-
-  const objects = [
-    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
-    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
-    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n',
-    `4 0 obj << /Length ${Buffer.byteLength(contentStream, 'utf8')} >> stream\n${contentStream}\nendstream endobj\n`,
-    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
-  ];
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  for (const obj of objects) {
-    offsets.push(Buffer.byteLength(pdf, 'utf8'));
-    pdf += obj;
-  }
-  const xrefStart = Buffer.byteLength(pdf, 'utf8');
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i += 1) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  }
-  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
-  return Buffer.from(pdf, 'utf8');
 }
 
 /**
@@ -338,8 +359,9 @@ async function exportNote(noteId, userId, format = 'txt') {
     const plainBody = note.content_text || notesModel.stripHtml(note.content);
 
     if (normalizedFormat === 'pdf') {
+      const pdfBuffer = await buildPdfBuffer(note.title, plainBody);
       return {
-        buffer: buildSimplePdfBuffer(note.title, plainBody),
+        buffer: pdfBuffer,
         contentType: 'application/pdf',
         filename: `${safeBaseName}.pdf`,
       };
@@ -380,10 +402,13 @@ async function importNote(userId, { filename, content }) {
       ? filename.trim().replace(/\.[^.]+$/, '')
       : 'Imported Note';
     const cleanTitle = sanitizePlainText(baseName) || 'Imported Note';
-    const htmlContent = `<p>${sanitizePlainText(content).replace(/\r?\n/g, '</p><p>')}</p>`;
+    const escapedLines = content
+      .split(/\r?\n/)
+      .map((line) => `<p>${escapeHtml(line)}</p>`)
+      .join('');
     return await createNote(userId, {
       title: cleanTitle,
-      content: htmlContent,
+      content: escapedLines,
       category: 'General',
     });
   } catch (err) {
