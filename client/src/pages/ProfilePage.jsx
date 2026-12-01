@@ -17,6 +17,7 @@ const ProfilePage = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [passwordMsg, setPasswordMsg] = useState({ text: '', type: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
 
@@ -73,9 +74,11 @@ const ProfilePage = () => {
     }
 
     if (newPassword !== confirmPassword) {
+      setConfirmError('Passwords do not match');
       setPasswordMsg({ text: 'Passwords do not match', type: 'error' });
       return;
     }
+    setConfirmError('');
 
     setPasswordLoading(true);
     try {
@@ -202,7 +205,13 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setNewPassword(val);
+              if (confirmPassword && val === confirmPassword) {
+                setConfirmError('');
+              }
+            }}
             required
           />
 
@@ -211,7 +220,16 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setConfirmPassword(val);
+              if (val && newPassword && val !== newPassword) {
+                setConfirmError('Passwords do not match');
+              } else {
+                setConfirmError('');
+              }
+            }}
+            error={confirmError}
             required
           />
 

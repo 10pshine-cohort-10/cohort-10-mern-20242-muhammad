@@ -29,11 +29,13 @@ const NoteDetailPage = () => {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
+    let ignore = false;
     const loadNote = async () => {
       try {
         setLoading(true);
         setError('');
         const response = await notesService.getNoteById(id);
+        if (ignore) return;
         const note = response?.data?.data?.note;
         if (note) {
           setTitle(note.title);
@@ -45,13 +47,17 @@ const NoteDetailPage = () => {
           setUpdatedAt(note.updated_at || note.created_at);
         }
       } catch (err) {
+        if (ignore) return;
         setError(err.response?.data?.message || err.message || 'Failed to load note');
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
 
     loadNote();
+    return () => {
+      ignore = true;
+    };
   }, [id]);
 
   const handleSave = async (e) => {
@@ -68,11 +74,11 @@ const NoteDetailPage = () => {
       const payload = {
         title: title.trim(),
         content,
+        category: category.trim(),
+        tags: tags.trim(),
         is_pinned: isPinned ? 1 : 0,
+        is_favorite: isFavorite ? 1 : 0,
       };
-      if (category.trim()) payload.category = category.trim();
-      if (tags.trim()) payload.tags = tags.trim();
-      if (isFavorite) payload.is_favorite = 1;
 
       const response = await notesService.updateNote(id, payload);
       const updated = response?.data?.data?.note;

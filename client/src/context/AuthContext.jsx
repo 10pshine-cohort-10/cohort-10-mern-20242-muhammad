@@ -1,29 +1,56 @@
-import React, { createContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { getMe } from '../services/authService';
 
+/**
+ * @typedef {Object} AuthUser
+ * @property {number} id
+ * @property {string} [name]
+ * @property {string} username
+ * @property {string} email
+ */
+
+/**
+ * @typedef {Object} AuthContextValue
+ * @property {AuthUser | null} user
+ * @property {(user: AuthUser | null) => void} setUser
+ * @property {boolean} loading
+ * @property {boolean} isAuthenticated
+ */
+
+/** @type {React.Context<AuthContextValue>} */
 const AuthContext = createContext({
   user: null,
   setUser: () => {},
   loading: true,
-  isAuthenticated: false
+  isAuthenticated: false,
 });
 
+/**
+ * @param {{ children?: React.ReactNode }} props
+ * @returns {JSX.Element}
+ */
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUserState] = useState(/** @type {AuthUser | null} */ (null));
   const [loading, setLoading] = useState(true);
+  const startupSupersededRef = useRef(false);
+
+  const setUser = useCallback((nextUser) => {
+    startupSupersededRef.current = true;
+    setUserState(nextUser);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
     const checkAuth = async () => {
       try {
         const response = await getMe();
-        if (isMounted && response?.data?.data?.user) {
-          setUser(response.data.data.user);
+        if (isMounted && !startupSupersededRef.current && response?.data?.data?.user) {
+          setUserState(response.data.data.user);
         }
-      } catch (err) {
-        if (isMounted) {
-          setUser(null);
+      } catch {
+        if (isMounted && !startupSupersededRef.current) {
+          setUserState(null);
         }
       } finally {
         if (isMounted) {
@@ -45,7 +72,7 @@ export const AuthProvider = ({ children }) => {
       loading,
       isAuthenticated: !!user,
     }),
-    [user, loading]
+    [user, setUser, loading]
   );
 
   return (
@@ -60,4 +87,3 @@ AuthProvider.propTypes = {
 };
 
 export default AuthContext;
-

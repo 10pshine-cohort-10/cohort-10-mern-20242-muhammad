@@ -30,11 +30,10 @@ const Navbar = ({ onOpenCommandPalette }) => {
     setProfileDropdownOpen(false);
     try {
       await logout();
-    } catch {
-      // Clear local session regardless
-    } finally {
       setUser(null);
       navigate('/login');
+    } catch {
+      // Do not clear local session or navigate away if server logout failed and cookie remains valid
     }
   };
 

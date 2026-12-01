@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useAuth } from './hooks/useAuth';
+import * as notesService from './services/notesService';
 import Navbar from './components/common/Navbar';
 import CommandPalette from './components/common/CommandPalette';
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -13,6 +15,25 @@ import ProfilePage from './pages/ProfilePage';
 
 function AppRoutes() {
   const [commandOpen, setCommandOpen] = useState(false);
+  const [paletteNotes, setPaletteNotes] = useState([]);
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!commandOpen || !isAuthenticated) return;
+    let ignore = false;
+    notesService
+      .getNotes({ limit: 20 })
+      .then((res) => {
+        if (!ignore) {
+          setPaletteNotes(res?.data?.data?.notes || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [commandOpen, isAuthenticated]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -31,6 +52,8 @@ function AppRoutes() {
       <CommandPalette
         isOpen={commandOpen}
         onClose={() => setCommandOpen(false)}
+        notes={paletteNotes}
+        onNewNote={() => navigate('/dashboard?new=1')}
       />
       <main>
         <Routes>

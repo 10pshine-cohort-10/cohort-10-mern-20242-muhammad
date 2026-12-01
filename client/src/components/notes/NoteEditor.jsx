@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import Link from '@tiptap/extension-link';
 import DOMPurify from 'dompurify';
 import {
   Bold,
@@ -49,6 +50,13 @@ const NoteEditor = ({ content = '', onChange, placeholder = 'Start typing your n
       Placeholder.configure({
         placeholder,
       }),
+      Link.configure({
+        openOnClick: false,
+        HTMLAttributes: {
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+      }),
     ],
     content: sanitizedContent,
     onUpdate: ({ editor }) => {
@@ -76,12 +84,18 @@ const NoteEditor = ({ content = '', onChange, placeholder = 'Start typing your n
       setLinkError('Invalid URL. Only http://, https://, and mailto: links are allowed.');
       return;
     }
-    const anchorHtml = `<a href="${DOMPurify.sanitize(safeUrl)}" target="_blank" rel="noopener noreferrer">${DOMPurify.sanitize(safeUrl)}</a>`;
-    if (editor.commands?.insertContent) {
-      editor.commands.insertContent(anchorHtml);
-    } else if (editor.commands?.setContent) {
-      const current = editor.getHTML();
-      editor.commands.setContent(`${current} ${anchorHtml}`);
+    if (editor.state?.selection?.empty) {
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'text',
+          text: safeUrl,
+          marks: [{ type: 'link', attrs: { href: safeUrl, target: '_blank', rel: 'noopener noreferrer' } }],
+        })
+        .run();
+    } else {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
     }
   };
 

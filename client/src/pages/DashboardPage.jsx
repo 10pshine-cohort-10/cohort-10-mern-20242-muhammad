@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Upload, Pin, Star } from 'lucide-react';
 import SearchBar from '../components/notes/SearchBar';
 import NoteList from '../components/notes/NoteList';
@@ -41,6 +41,16 @@ const DashboardPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      setFormError('');
+      setIsModalOpen(true);
+      searchParams.delete('new');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleFilterChange = useCallback((params) => {
     setFilterParams(params);
@@ -222,7 +232,11 @@ const DashboardPage = () => {
         <div className="flex-1 min-w-0">
           {/* Filters and Search */}
           <div className="mb-6">
-            <SearchBar onFilterChange={handleFilterChange} />
+            <SearchBar
+              onFilterChange={handleFilterChange}
+              activeFilter={sidebarFilter}
+              onFilterSelect={handleSidebarFilter}
+            />
           </div>
 
           {/* Notes Grid */}

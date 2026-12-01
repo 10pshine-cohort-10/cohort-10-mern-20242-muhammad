@@ -1,12 +1,74 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { X } from 'lucide-react';
 
+const FOCUSABLE_SELECTOR =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Accessible Modal dialog with focus containment, Escape dismissal, and focus restoration.
+ * @param {{ isOpen?: boolean, onClose?: () => void, title?: string, children?: React.ReactNode }} props
+ * @returns {JSX.Element | null}
+ */
 const Modal = ({ isOpen, onClose, title, children }) => {
+  const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const previousFocusRef = useRef(/** @type {HTMLElement | null} */ (null));
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    previousFocusRef.current = /** @type {HTMLElement | null} */ (document.activeElement);
+    const dialogNode = dialogRef.current;
+
+    if (dialogNode) {
+      const focusables = dialogNode.querySelectorAll(FOCUSABLE_SELECTOR);
+      if (focusables.length > 0) {
+        /** @type {HTMLElement} */ (focusables[0]).focus();
+      } else {
+        dialogNode.focus();
+      }
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && onClose) {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogNode) {
+        const focusables = Array.from(dialogNode.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => !el.hasAttribute('disabled')
+        );
+        if (focusables.length === 0) return;
+        const first = /** @type {HTMLElement} */ (focusables[0]);
+        const last = /** @type {HTMLElement} */ (focusables[focusables.length - 1]);
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+        previousFocusRef.current.focus();
+      }
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm transition-opacity duration-150"
       role="dialog"
       aria-modal="true"

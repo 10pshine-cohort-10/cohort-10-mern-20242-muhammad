@@ -1,20 +1,33 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, User, SunMedium, FileText, X } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
+const FOCUSABLE_SELECTOR =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef(null);
+  const inputRef = useRef(null);
+  const previousFocusRef = useRef(null);
   const navigate = useNavigate();
   const { toggleTheme } = useTheme();
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement;
       setQuery('');
       setActiveIndex(0);
+      return () => {
+        if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+          previousFocusRef.current.focus();
+        }
+      };
     }
+    return undefined;
   }, [isOpen]);
 
   const items = useMemo(() => {
@@ -82,13 +95,31 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
   if (!isOpen) return null;
 
   const handleKeyDown = (e) => {
+    if (e.key === 'Tab' && dialogRef.current) {
+      const focusables = Array.from(dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (el) => !el.hasAttribute('disabled')
+      );
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
+
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((prev) => (items.length ? (prev + 1) % items.length : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIndex((prev) => (items.length ? (prev - 1 + items.length) % items.length : 0));
-    } else if (e.key === 'Enter' && items[activeIndex]) {
+    } else if (e.key === 'Enter' && e.target === inputRef.current && items[activeIndex]) {
       e.preventDefault();
       items[activeIndex].onSelect();
     } else if (e.key === 'Escape') {
@@ -99,6 +130,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-canvas/80 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -109,6 +141,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
         <div className="flex items-center gap-3 px-4 py-3 border-b border-subtle">
           <Search size={18} strokeWidth={1.75} className="text-muted shrink-0" aria-hidden="true" />
           <input
+            ref={inputRef}
             type="text"
             autoFocus
             value={query}

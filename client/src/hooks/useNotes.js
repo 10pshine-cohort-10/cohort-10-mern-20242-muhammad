@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import * as notesService from '../services/notesService';
 
 export const useNotes = () => {
@@ -6,12 +6,15 @@ export const useNotes = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const latestFetchIdRef = useRef(0);
 
   const fetchNotes = useCallback(async (params = {}) => {
+    const requestId = ++latestFetchIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const response = await notesService.getNotes(params);
+      if (requestId !== latestFetchIdRef.current) return [];
       const data = response?.data?.data?.notes || [];
       if (response?.data?.data?.pagination) {
         setPagination(response.data.data.pagination);
@@ -19,11 +22,15 @@ export const useNotes = () => {
       setNotes(data);
       return data;
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to fetch notes';
-      setError(msg);
+      if (requestId === latestFetchIdRef.current) {
+        const msg = err.response?.data?.message || err.message || 'Failed to fetch notes';
+        setError(msg);
+      }
       throw err;
     } finally {
-      setLoading(false);
+      if (requestId === latestFetchIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

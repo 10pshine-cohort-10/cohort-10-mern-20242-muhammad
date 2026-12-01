@@ -3,11 +3,11 @@ import PropTypes from 'prop-types';
 import { Search, X, Pin, Star } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 
-const SearchBar = ({ onFilterChange }) => {
+const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [pinnedOnly, setPinnedOnly] = useState(false);
-  const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
+  const pinnedOnly = activeFilter === 'pinned';
+  const favoriteOnly = activeFilter === 'favorite';
 
   const debouncedSearch = useDebounce(searchTerm, 300);
 
@@ -21,23 +21,11 @@ const SearchBar = ({ onFilterChange }) => {
   }, [debouncedSearch, pinnedOnly, favoriteOnly, sortBy, onFilterChange]);
 
   const handleTogglePinned = () => {
-    setPinnedOnly((prev) => {
-      const next = !prev;
-      if (next) {
-        setFavoriteOnly(false);
-      }
-      return next;
-    });
+    onFilterSelect?.(pinnedOnly ? 'all' : 'pinned');
   };
 
   const handleToggleFavorite = () => {
-    setFavoriteOnly((prev) => {
-      const next = !prev;
-      if (next) {
-        setPinnedOnly(false);
-      }
-      return next;
-    });
+    onFilterSelect?.(favoriteOnly ? 'all' : 'favorite');
   };
 
   return (
@@ -137,6 +125,8 @@ const SearchBar = ({ onFilterChange }) => {
 
 SearchBar.propTypes = {
   onFilterChange: PropTypes.func,
+  activeFilter: PropTypes.oneOf(['all', 'pinned', 'favorite']),
+  onFilterSelect: PropTypes.func,
 };
 
 export default SearchBar;
