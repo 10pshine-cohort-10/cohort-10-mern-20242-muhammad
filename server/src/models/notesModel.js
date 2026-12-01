@@ -1,70 +1,123 @@
 'use strict';
 
-const { query } = require('../config/db');
+const db = require('../config/db');
+const { query } = db;
+const { decodeHtmlEntities } = require('../utils/sanitize');
+const AppError = require('../utils/AppError');
 
-let columnsEnsured = false;
-
-/**
- * Automatically add optional columns (category, tags, is_favorite) if missing on an existing table.
- */
-async function ensureOptionalColumns() {
-  if (columnsEnsured) return;
-  // Note: IF NOT EXISTS is NOT supported in MySQL 8.x for ALTER TABLE ADD COLUMN.
-  // Plain ADD COLUMN is used; duplicate-column errors (ER_DUP_FIELDNAME) are ignored below.
-  const statements = [
-    "ALTER TABLE notes ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General'",
-    "ALTER TABLE notes ADD COLUMN tags VARCHAR(255) NOT NULL DEFAULT ''",
-    'ALTER TABLE notes ADD COLUMN is_favorite TINYINT(1) NOT NULL DEFAULT 0',
-  ];
-  for (const sql of statements) {
-    try {
-      await query(sql, []);
-    } catch (err) {
-      // ER_DUP_FIELDNAME: column already exists — safe to ignore and continue
-      if (!err || err.code !== 'ER_DUP_FIELDNAME') {
-        throw err; // propagate unexpected errors (syntax, permissions, etc.)
-      }
-    }
-  }
-  // Only mark as complete after ALL columns are confirmed present
-  columnsEnsured = true;
-}
+const MAX_PAGE_LIMIT = 100;
+const DEFAULT_PAGE_LIMIT = 50;
 
 /**
- * Execute query with automatic one-time column migration fallback if ER_BAD_FIELD_ERROR occurs.
- */
-async function runWithSchemaFallback(sql, params) {
-  try {
-    return await query(sql, params);
-  } catch (err) {
-    if (err && err.code === 'ER_BAD_FIELD_ERROR' && !columnsEnsured) {
-      await ensureOptionalColumns();
-      return query(sql, params);
-    }
-    throw err;
-  }
-}
-
-/**
- * Strip HTML tags to produce plain text
+ * Strip HTML tags to produce plain text with decoded entities.
  * @param {string} html
  * @returns {string}
  */
 function stripHtml(html) {
   if (!html) return '';
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = html.replace(/<[^>]*>/g, ' ');
+  return decodeHtmlEntities(text).replace(/\s+/g, ' ').trim();
 }
 
 const SELECT_COLUMNS =
   'id, user_id, title, content, content_text, category, tags, is_pinned, is_favorite, created_at, updated_at';
 
 /**
- * Create a new note and return the full note row.
+ * @typedef {Object} NoteRow
+ * @property {number} id
+ * @property {number} user_id
+ * @property {string} title
+ * @property {string} content
+ * @property {string} content_text
+ * @property {string} category
+ * @property {string} tags
+ * @property {number} is_pinned
+ * @property {number} is_favorite
+ * @property {Date|string} created_at
+ * @property {Date|string} updated_at
+ */
+
+/**
+ * @typedef {Object} NoteFilterOptions
+ * @property {string} [search]
+ * @property {string} [pinned]
+ * @property {string} [favorite]
+ * @property {string} [category]
+ * @property {string} [tag]
+ * @property {string} [sort]
+ * @property {number} [page]
+ * @property {number} [limit]
+ */
+
+/**
+ * Build shared WHERE clause and bind parameters for note queries.
+ * @param {number} userId
+ * @param {NoteFilterOptions} [options={}]
+ * @returns {{ whereSql: string, params: Array<unknown> }}
+ */
+function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = {}) {
+  let whereSql = 'WHERE user_id = ?';
+  /** @type {Array<unknown>} */
+  const params = [userId];
+
+  if (search && search.trim()) {
+    whereSql += ' AND (title LIKE ? OR content_text LIKE ?)';
+    const searchPattern = `%${search.trim()}%`;
+    params.push(searchPattern, searchPattern);
+  }
+
+  if (pinned === 'true') {
+    whereSql += ' AND is_pinned = 1';
+  }
+
+  if (favorite === 'true') {
+    whereSql += ' AND is_favorite = 1';
+  }
+
+  if (category?.trim()) {
+    whereSql += ' AND category = ?';
+    params.push(category.trim());
+  }
+
+  if (tag?.trim()) {
+    whereSql += ' AND tags LIKE ?';
+    params.push(`%${tag.trim()}%`);
+  }
+
+  return { whereSql, params };
+}
+
+/**
+ * Build ORDER BY clause from sort option.
+ * @param {string} [sort]
+ * @returns {string}
+ */
+function buildOrderBy(sort) {
+  if (sort === 'oldest' || sort === 'updated_asc') {
+    return 'ORDER BY is_pinned DESC, updated_at ASC';
+  }
+  if (sort === 'created_desc') {
+    return 'ORDER BY is_pinned DESC, created_at DESC';
+  }
+  if (sort === 'created_asc') {
+    return 'ORDER BY is_pinned DESC, created_at ASC';
+  }
+  if (sort === 'title') {
+    return 'ORDER BY is_pinned DESC, title ASC';
+  }
+  return 'ORDER BY is_pinned DESC, updated_at DESC';
+}
+
+/**
+ * Create a new note and return the full note row atomically within a transaction.
+ * Rolls back the insert if the readback fails.
+ * @param {{ user_id: number, title: string, content?: string, content_text?: string, category?: string, tags?: string, is_pinned?: number, is_favorite?: number }} data
+ * @returns {Promise<NoteRow>}
  */
 async function create({
   user_id,
   title,
-  content,
+  content = '',
   content_text,
   category = 'General',
   tags = '',
@@ -73,69 +126,73 @@ async function create({
 }) {
   try {
     const plainText = content_text !== undefined ? content_text : stripHtml(content);
-    const [result] = await runWithSchemaFallback(
-      'INSERT INTO notes (user_id, title, content, content_text, category, tags, is_pinned, is_favorite) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [user_id, title, content, plainText, category || 'General', tags || '', is_pinned || 0, is_favorite || 0]
+    return await db.transaction(
+      /**
+       * @param {import('mysql2/promise').PoolConnection} conn
+       * @returns {Promise<NoteRow>}
+       */
+      async (conn) => {
+        try {
+          const [result] = await conn.execute(
+            'INSERT INTO notes (user_id, title, content, content_text, category, tags, is_pinned, is_favorite) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [user_id, title, content, plainText, category || 'General', tags || '', is_pinned || 0, is_favorite || 0]
+          );
+          const insertId = /** @type {import('mysql2/promise').ResultSetHeader} */ (result).insertId;
+          const [rows] = await conn.execute(
+            `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? LIMIT 1`,
+            [insertId]
+          );
+          const noteRows = /** @type {NoteRow[]} */ (rows);
+          if (!noteRows[0]) {
+            throw new AppError('Failed to retrieve created note', 500, 'SERVER_ERROR', false);
+          }
+          return noteRows[0];
+        } catch (err) {
+          throw err;
+        }
+      }
     );
-    const [rows] = await runWithSchemaFallback(
-      `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? LIMIT 1`,
-      [result.insertId]
-    );
-    return rows[0];
   } catch (err) {
     throw err;
   }
 }
 
 /**
- * Find all notes for a user with optional filtering and sorting.
+ * Count total notes matching filters for a user.
  * @param {number} userId
- * @param {{ search?: string, pinned?: string, favorite?: string, category?: string, tag?: string, sort?: string }} options
- * @returns {Promise<Array>}
+ * @param {NoteFilterOptions} [options={}]
+ * @returns {Promise<number>}
  */
-async function findAllByUser(userId, { search, pinned, favorite, category, tag, sort } = {}) {
+async function countByUser(userId, options = {}) {
   try {
-    let sql = `SELECT ${SELECT_COLUMNS} FROM notes WHERE user_id = ?`;
-    const params = [userId];
+    const { whereSql, params } = buildFilterWhere(userId, options);
+    const [rows] = await query(`SELECT COUNT(*) AS total FROM notes ${whereSql}`, params);
+    const countRows = /** @type {Array<{ total: number }>} */ (rows);
+    return Number(countRows[0]?.total || 0);
+  } catch (err) {
+    throw err;
+  }
+}
 
-    if (search && search.trim()) {
-      sql += ' AND (title LIKE ? OR content_text LIKE ?)';
-      const searchPattern = `%${search.trim()}%`;
-      params.push(searchPattern, searchPattern);
-    }
+/**
+ * Find paginated notes for a user with storage-level LIMIT/OFFSET bounds.
+ * @param {number} userId
+ * @param {NoteFilterOptions} [options={}]
+ * @returns {Promise<NoteRow[]>}
+ */
+async function findAllByUser(userId, options = {}) {
+  try {
+    const { sort, page = 1, limit = DEFAULT_PAGE_LIMIT } = options;
+    const { whereSql, params } = buildFilterWhere(userId, options);
+    const orderBy = buildOrderBy(sort);
 
-    if (pinned === 'true') {
-      sql += ' AND is_pinned = 1';
-    }
+    const safeLimit = Math.max(1, Math.min(MAX_PAGE_LIMIT, parseInt(String(limit), 10) || DEFAULT_PAGE_LIMIT));
+    const safePage = Math.max(1, parseInt(String(page), 10) || 1);
+    const offset = (safePage - 1) * safeLimit;
 
-    if (favorite === 'true') {
-      sql += ' AND is_favorite = 1';
-    }
-
-    if (category?.trim()) {
-      sql += ' AND category = ?';
-      params.push(category.trim());
-    }
-
-    if (tag?.trim()) {
-      sql += ' AND tags LIKE ?';
-      params.push(`%${tag.trim()}%`);
-    }
-
-    if (sort === 'oldest' || sort === 'updated_asc') {
-      sql += ' ORDER BY is_pinned DESC, updated_at ASC';
-    } else if (sort === 'created_desc') {
-      sql += ' ORDER BY is_pinned DESC, created_at DESC';
-    } else if (sort === 'created_asc') {
-      sql += ' ORDER BY is_pinned DESC, created_at ASC';
-    } else if (sort === 'title') {
-      sql += ' ORDER BY is_pinned DESC, title ASC';
-    } else {
-      sql += ' ORDER BY is_pinned DESC, updated_at DESC';
-    }
-
-    const [rows] = await runWithSchemaFallback(sql, params);
-    return rows;
+    const sql = `SELECT ${SELECT_COLUMNS} FROM notes ${whereSql} ${orderBy} LIMIT ${safeLimit} OFFSET ${offset}`;
+    const [rows] = await query(sql, params);
+    return /** @type {NoteRow[]} */ (rows);
   } catch (err) {
     throw err;
   }
@@ -143,21 +200,30 @@ async function findAllByUser(userId, { search, pinned, favorite, category, tag, 
 
 /**
  * Find a single note by id and userId.
+ * @param {number|string} id
+ * @param {number} userId
+ * @returns {Promise<NoteRow|null>}
  */
 async function findById(id, userId) {
   try {
-    const [rows] = await runWithSchemaFallback(
+    const [rows] = await query(
       `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? AND user_id = ? LIMIT 1`,
       [id, userId]
     );
-    return rows[0] || null;
+    const noteRows = /** @type {NoteRow[]} */ (rows);
+    return noteRows[0] || null;
   } catch (err) {
     throw err;
   }
 }
 
 /**
- * Update a note dynamically by provided fields.
+ * Update a note dynamically by provided fields within a transaction.
+ * Throws 404 NOTE_NOT_FOUND if the note was concurrently deleted.
+ * @param {number|string} id
+ * @param {number} userId
+ * @param {Record<string, unknown>} fields
+ * @returns {Promise<NoteRow>}
  */
 async function update(id, userId, fields) {
   try {
@@ -171,11 +237,12 @@ async function update(id, userId, fields) {
       'is_favorite',
     ];
     const setClauses = [];
+    /** @type {Array<unknown>} */
     const params = [];
 
     const updatedFields = { ...fields };
     if (updatedFields.content !== undefined && updatedFields.content_text === undefined) {
-      updatedFields.content_text = stripHtml(updatedFields.content);
+      updatedFields.content_text = stripHtml(String(updatedFields.content));
     }
 
     for (const field of allowedFields) {
@@ -188,16 +255,36 @@ async function update(id, userId, fields) {
     setClauses.push('updated_at = NOW()');
     params.push(id, userId);
 
-    await runWithSchemaFallback(
-      `UPDATE notes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
-      params
-    );
+    return await db.transaction(
+      /**
+       * @param {import('mysql2/promise').PoolConnection} conn
+       * @returns {Promise<NoteRow>}
+       */
+      async (conn) => {
+        try {
+          const [result] = await conn.execute(
+            `UPDATE notes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
+            params
+          );
+          const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
+          if (header.affectedRows === 0) {
+            throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
+          }
 
-    const [rows] = await runWithSchemaFallback(
-      `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? AND user_id = ? LIMIT 1`,
-      [id, userId]
+          const [rows] = await conn.execute(
+            `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? AND user_id = ? LIMIT 1`,
+            [id, userId]
+          );
+          const noteRows = /** @type {NoteRow[]} */ (rows);
+          if (!noteRows[0]) {
+            throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
+          }
+          return noteRows[0];
+        } catch (err) {
+          throw err;
+        }
+      }
     );
-    return rows[0];
   } catch (err) {
     throw err;
   }
@@ -205,10 +292,13 @@ async function update(id, userId, fields) {
 
 /**
  * Delete a note by id and userId.
+ * @param {number|string} id
+ * @param {number} userId
+ * @returns {Promise<void>}
  */
 async function deleteById(id, userId) {
   try {
-    await runWithSchemaFallback('DELETE FROM notes WHERE id = ? AND user_id = ?', [id, userId]);
+    await query('DELETE FROM notes WHERE id = ? AND user_id = ?', [id, userId]);
   } catch (err) {
     throw err;
   }
@@ -216,6 +306,7 @@ async function deleteById(id, userId) {
 
 module.exports = {
   create,
+  countByUser,
   findAllByUser,
   findById,
   update,

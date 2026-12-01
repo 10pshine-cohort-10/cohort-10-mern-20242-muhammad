@@ -56,6 +56,7 @@ async function getAllNotes(req, res, next) {
     }
 
     // Build filters object — only include keys that were actually provided
+    /** @type {import('../services/notesService').NoteFilters} */
     const filters = {};
     if (search !== undefined) filters.search = search;
     if (favorite !== undefined) filters.favorite = favorite;
@@ -64,8 +65,12 @@ async function getAllNotes(req, res, next) {
     if (tag !== undefined) filters.tag = tag;
     if (sort !== undefined) filters.sort = sort;
 
-    const allNotes = await notesService.getNotesByUser(req.user.userId, filters);
-    const { items: notes, pagination } = notesService.paginateNotes(allNotes, page, limit);
+    const { items: notes, pagination } = await notesService.getPaginatedNotesByUser(
+      req.user.userId,
+      filters,
+      page,
+      limit
+    );
 
     return res.json({
       success: true,
