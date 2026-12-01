@@ -3,13 +3,15 @@
 const { query } = require('../config/db');
 
 /**
- * @typedef {Object} UserRow
+ * @typedef {Object} UserSummaryRow
  * @property {number} id
  * @property {string} name
  * @property {string} username
  * @property {string} email
- * @property {Date|string} created_at
- * @property {Date|string} updated_at
+ */
+
+/**
+ * @typedef {UserSummaryRow & { created_at: Date|string, updated_at: Date|string }} UserRow
  */
 
 /**
@@ -36,7 +38,7 @@ async function findByEmail(email) {
 /**
  * Find a user by username (without password_hash).
  * @param {string} username
- * @returns {Promise<UserRow|null>}
+ * @returns {Promise<UserSummaryRow|null>}
  */
 async function findByUsername(username) {
   try {
