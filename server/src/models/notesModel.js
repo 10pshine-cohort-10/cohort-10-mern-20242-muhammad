@@ -318,7 +318,7 @@ async function ensureNotesSchemaColumns() {
       []
     );
     const existing = new Set(
-      /** @type {Array<{ COLUMN_NAME: string }>} */ (rows).map((r) => r.COLUMN_NAME)
+      /** @type {Array<{ COLUMN_NAME: string }>} */(rows).map((r) => r.COLUMN_NAME)
     );
 
     /** @type {Array<{ name: string, ddl: string }>} */
@@ -339,7 +339,14 @@ async function ensureNotesSchemaColumns() {
 
     for (const col of requiredColumns) {
       if (!existing.has(col.name)) {
-        await query(col.ddl, []);
+        try {
+          await query(col.ddl, []);
+        } catch (err) {
+          // Ignore duplicate-column error (e.g. concurrent startup race) and continue
+          if (!err || /** @type {any} */ (err).code !== 'ER_DUP_FIELDNAME') {
+            throw err;
+          }
+        }
       }
     }
   } catch (err) {
