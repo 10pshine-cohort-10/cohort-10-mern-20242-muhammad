@@ -62,6 +62,20 @@ function normalizeTags(tags) {
 }
 
 /**
+ * Converts boolean, numeric, or string flag ('true'/'false'/'1'/'0') to 0 or 1.
+ * @param {boolean|number|string|undefined} value
+ * @returns {number}
+ */
+function toFlag(value) {
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'false' || normalized === '0' || normalized === '') return 0;
+    if (normalized === 'true' || normalized === '1') return 1;
+  }
+  return value ? 1 : 0;
+}
+
+/**
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
@@ -84,7 +98,7 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
       user_id: userId,
       title: cleanTitle,
       content: cleanContent,
-      is_pinned: is_pinned ? 1 : 0,
+      is_pinned: toFlag(is_pinned),
     };
 
     if (category !== undefined) {
@@ -94,7 +108,7 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
       createPayload.tags = normalizeTags(tags);
     }
     if (is_favorite !== undefined) {
-      createPayload.is_favorite = is_favorite ? 1 : 0;
+      createPayload.is_favorite = toFlag(is_favorite);
     }
 
     return await notesModel.create(createPayload);
@@ -242,11 +256,11 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     }
 
     if (is_pinned !== undefined) {
-      fields.is_pinned = is_pinned ? 1 : 0;
+      fields.is_pinned = toFlag(is_pinned);
     }
 
     if (is_favorite !== undefined) {
-      fields.is_favorite = is_favorite ? 1 : 0;
+      fields.is_favorite = toFlag(is_favorite);
     }
 
     return await notesModel.update(noteId, userId, fields);

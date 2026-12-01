@@ -23,6 +23,17 @@ async function createNote(req, res, next) {
   }
 }
 
+/**
+ * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
+ */
+
+/**
+ * Get all notes for the authenticated user with filtering, sorting, and pagination.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function getAllNotes(req, res, next) {
   try {
     const { page, limit, search, favorite, pinned, category, tag, sort } = req.query;

@@ -94,18 +94,18 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
  */
 function buildOrderBy(sort) {
   if (sort === 'oldest' || sort === 'updated_asc') {
-    return 'ORDER BY is_pinned DESC, updated_at ASC';
+    return 'ORDER BY is_pinned DESC, updated_at ASC, id ASC';
   }
   if (sort === 'created_desc') {
-    return 'ORDER BY is_pinned DESC, created_at DESC';
+    return 'ORDER BY is_pinned DESC, created_at DESC, id DESC';
   }
   if (sort === 'created_asc') {
-    return 'ORDER BY is_pinned DESC, created_at ASC';
+    return 'ORDER BY is_pinned DESC, created_at ASC, id ASC';
   }
   if (sort === 'title') {
-    return 'ORDER BY is_pinned DESC, title ASC';
+    return 'ORDER BY is_pinned DESC, title ASC, id ASC';
   }
-  return 'ORDER BY is_pinned DESC, updated_at DESC';
+  return 'ORDER BY is_pinned DESC, updated_at DESC, id DESC';
 }
 
 /**
