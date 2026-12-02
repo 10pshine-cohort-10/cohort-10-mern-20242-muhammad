@@ -79,14 +79,27 @@ async function getProfile(req, res, next) {
 }
 
 /**
+ * @typedef {Object} UpdateProfileBody
+ * @property {string} [username]
+ * @property {string} [email]
+ * @property {string} [currentPassword]
+ * @property {string} [newPassword]
+ */
+
+/**
  * PUT /api/users/profile
+ * @param {import('express').Request<{}, {}, UpdateProfileBody> & { user: { userId: number, email: string } }} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function updateProfile(req, res, next) {
   try {
+    /** @type {UpdateProfileBody} */
     const { username, email, currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    // Load credential record by userId, not token's email
+    // Load credential record by stable userId (not token email, which may be stale after email change)
     const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
@@ -99,6 +112,7 @@ async function updateProfile(req, res, next) {
       await assertCurrentPassword(currentPassword, user.password_hash);
     }
 
+    // Validate new password BEFORE writing any profile changes
     if (isPasswordChanging && currentPassword === newPassword) {
       return next(
         new AppError(
@@ -123,21 +137,26 @@ async function updateProfile(req, res, next) {
     }
 
     // Atomically execute profile update and password update within transaction
-    await db.transaction(async (conn) => {
-      await userModel.updateProfile(
-        userId,
-        {
-          username: username || user.username,
-          email: isEmailChanging ? email : user.email,
-        },
-        conn
-      );
+    // Pass null for omitted fields — COALESCE in SQL retains the current DB value
+    /** @type {{ username: string | null, email: string | null }} */
+    const profilePayload = {
+      username: username || null,
+      email: isEmailChanging ? /** @type {string} */ (email) : null,
+    };
 
-      if (isPasswordChanging && newHash) {
-        await userModel.updatePassword(userId, newHash, conn);
+    await db.transaction(
+      /**
+       * @param {import('mysql2/promise').PoolConnection} conn
+       * @returns {Promise<void>}
+       */
+      async (conn) => {
+        await userModel.updateProfile(userId, profilePayload, conn);
+
+        if (isPasswordChanging && newHash) {
+          await userModel.updatePassword(userId, newHash, conn);
+        }
       }
-    });
-
+    );
     const updatedUser = await userModel.findById(userId);
     logger.info({ event: 'user.profile.updated', userId }, 'User profile updated successfully');
     return res.json({
@@ -158,7 +177,7 @@ async function changePassword(req, res, next) {
     const { currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    // Load credential record by userId, not token's email
+    // Load credential record by stable userId (not token email, which may be stale)
     const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
