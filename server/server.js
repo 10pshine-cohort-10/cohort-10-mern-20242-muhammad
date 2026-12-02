@@ -2,6 +2,7 @@
 
 require('dotenv').config();
 
+// Validate required environment variables at startup — before any module reads them
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
   throw new Error('JWT_SECRET must be set and non-empty');
 }
@@ -18,7 +19,6 @@ process.on('uncaughtException', (err) => {
   logger.error({ err }, 'Uncaught Exception — shutting down');
   process.exit(1);
 });
-
 const app = require('./src/app');
 
 const PORT = process.env.PORT || 5000;
