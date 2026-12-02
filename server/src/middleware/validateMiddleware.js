@@ -32,7 +32,7 @@ const registerValidation = [
     .bail()
     .isLength({ min: 8 })
     .withMessage('Password must be at least 8 characters long')
-    .custom((value) => Buffer.byteLength(value, 'utf8') <= 72)
+    .custom((value) => Buffer.byteLength(String(value), 'utf8') <= 72)
     .withMessage('Password must not exceed 72 bytes'),
 ];
 
@@ -85,7 +85,7 @@ const profileValidation = [
     .bail()
     .isLength({ min: 8 })
     .withMessage('New password must be at least 8 characters long')
-    .custom((value) => Buffer.byteLength(value, 'utf8') <= 72)
+    .custom((value) => Buffer.byteLength(String(value), 'utf8') <= 72)
     .withMessage('New password must not exceed 72 bytes'),
 ];
 
@@ -100,12 +100,19 @@ const changePasswordValidation = [
     .bail()
     .isLength({ min: 8 })
     .withMessage('New password must be at least 8 characters long')
-    .custom((value) => Buffer.byteLength(value, 'utf8') <= 72)
+    .custom((value) => Buffer.byteLength(String(value), 'utf8') <= 72)
     .withMessage('New password must not exceed 72 bytes'),
 ];
 
 // --- validate middleware ---
 
+/**
+ * Validates request schema and halts if errors exist.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {import('express').Response | void}
+ */
 function validate(req, res, next) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {

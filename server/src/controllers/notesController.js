@@ -1,7 +1,25 @@
 'use strict';
 
 const notesService = require('../services/notesService');
+const logger = require('../config/logger');
 
+/**
+ * @typedef {Object} AuthenticatedUser
+ * @property {number} userId
+ * @property {string} email
+ */
+
+/**
+ * @typedef {import('express').Request & { user: AuthenticatedUser }} AuthenticatedRequest
+ */
+
+/**
+ * Create a new note.
+ * @param {AuthenticatedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function createNote(req, res, next) {
   try {
     const { title, content, category, tags, is_pinned, is_favorite } = req.body;
@@ -13,6 +31,7 @@ async function createNote(req, res, next) {
       is_pinned,
       is_favorite,
     });
+    logger.info({ event: 'note.created', userId: req.user.userId, noteId: note.id }, 'Note created successfully');
     return res.status(201).json({
       success: true,
       message: 'Note created successfully',
@@ -24,12 +43,8 @@ async function createNote(req, res, next) {
 }
 
 /**
- * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
- */
-
-/**
- * Get all notes for the authenticated user with filtering, sorting, and pagination.
- * @param {AuthenticatedNoteRequest} req
+ * Get all notes for the authenticated user, supporting filtering, sorting, and pagination.
+ * @param {AuthenticatedRequest} req
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
  * @returns {Promise<import('express').Response | void>}
@@ -83,6 +98,7 @@ async function getAllNotes(req, res, next) {
       limit
     );
 
+    logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
     return res.json({
       success: true,
       message: 'Notes retrieved successfully',
@@ -93,9 +109,17 @@ async function getAllNotes(req, res, next) {
   }
 }
 
+/**
+ * Get a single note by id for the authenticated user.
+ * @param {AuthenticatedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function getNoteById(req, res, next) {
   try {
     const note = await notesService.getNoteById(req.params.id, req.user.userId);
+    logger.debug({ event: 'note.get', userId: req.user.userId, noteId: note.id }, 'Note retrieved');
     return res.json({
       success: true,
       message: 'Note retrieved successfully',
@@ -106,6 +130,13 @@ async function getNoteById(req, res, next) {
   }
 }
 
+/**
+ * Update an existing note.
+ * @param {AuthenticatedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function updateNote(req, res, next) {
   try {
     const { title, content, category, tags, is_pinned, is_favorite } = req.body;
@@ -117,6 +148,7 @@ async function updateNote(req, res, next) {
       is_pinned,
       is_favorite,
     });
+    logger.info({ event: 'note.updated', userId: req.user.userId, noteId: note.id }, 'Note updated successfully');
     return res.json({
       success: true,
       message: 'Note updated successfully',
@@ -127,9 +159,20 @@ async function updateNote(req, res, next) {
   }
 }
 
+/**
+ * Delete a note by id.
+ * @param {AuthenticatedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function deleteNote(req, res, next) {
   try {
     await notesService.deleteNote(req.params.id, req.user.userId);
+    logger.info(
+      { event: 'note.deleted', userId: req.user.userId, noteId: Number(req.params.id) },
+      'Note deleted successfully'
+    );
     return res.json({
       success: true,
       message: 'Note deleted successfully',
