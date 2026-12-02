@@ -5,7 +5,7 @@ const logger = require('./src/config/logger');
 
 // Validate required environment variables at startup — before loading the app
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
-  logger.error('JWT_SECRET is missing or empty. Set it before starting the server.');
+  console.error('JWT_SECRET is missing or empty. Set it before starting the server.');
   process.exit(1);
 }
 
