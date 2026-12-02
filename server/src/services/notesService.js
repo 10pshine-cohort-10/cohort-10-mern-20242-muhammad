@@ -3,7 +3,7 @@
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const notesModel = require('../models/notesModel');
-const { sanitizePlainText, sanitizeRichContent } = require('../utils/sanitize');
+const { sanitizePlainText, sanitizeRichContent, decodeHtmlEntities } = require('../utils/sanitize');
 const AppError = require('../utils/AppError');
 
 const FONT_REGULAR_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
@@ -344,6 +344,21 @@ function buildPdfBuffer(title, bodyText) {
 }
 
 /**
+ * Convert stored note HTML to plain text for export, preserving line/paragraph breaks
+ * and preformatted whitespace, and stripping tags before decoding entities.
+ * @param {string} html
+ * @returns {string}
+ */
+function htmlToExportText(html) {
+  if (!html) return '';
+  const withBreaks = String(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote|pre)>/gi, '\n');
+  const stripped = withBreaks.replace(/<[^>]*>/g, '');
+  return decodeHtmlEntities(stripped).replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
  * Export an owned note as txt, md, or pdf buffer.
  * @param {number|string} noteId
  * @param {number} userId
@@ -360,7 +375,7 @@ async function exportNote(noteId, userId, format = 'txt') {
         .replace(/[^\w\s-]/g, '')
         .replace(/\s+/g, '-')
         .toLowerCase() || `note-${note.id}`;
-    const plainBody = note.content_text || notesModel.stripHtml(note.content);
+    const plainBody = note.content ? htmlToExportText(note.content) : (note.content_text || '');
 
     if (normalizedFormat === 'pdf') {
       const pdfBuffer = await buildPdfBuffer(note.title, plainBody);
@@ -405,13 +420,13 @@ async function importNote(userId, { filename, content }) {
     const baseName = typeof filename === 'string' && filename.trim()
       ? filename.trim().replace(/\.[^.]+$/, '')
       : 'Imported Note';
-    const cleanTitle = sanitizePlainText(baseName) || 'Imported Note';
+    const titleToSave = sanitizePlainText(baseName) ? baseName : 'Imported Note';
     const escapedLines = content
       .split(/\r?\n/)
       .map((line) => `<p>${escapeHtml(line)}</p>`)
       .join('');
     return await createNote(userId, {
-      title: cleanTitle,
+      title: titleToSave,
       content: escapedLines,
       category: 'General',
     });

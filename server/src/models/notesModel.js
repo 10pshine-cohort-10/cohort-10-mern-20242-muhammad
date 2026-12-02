@@ -342,8 +342,10 @@ async function ensureNotesSchemaColumns() {
         try {
           await query(col.ddl, []);
         } catch (err) {
+          /** @type {{ code?: string }} */
+          const dbErr = err && typeof err === 'object' ? err : {};
           // Ignore duplicate-column error (e.g. concurrent startup race) and continue
-          if (!err || /** @type {any} */ (err).code !== 'ER_DUP_FIELDNAME') {
+          if (dbErr.code !== 'ER_DUP_FIELDNAME') {
             throw err;
           }
         }
