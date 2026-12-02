@@ -51,9 +51,10 @@ async function createNote(req, res, next) {
  */
 async function getAllNotes(req, res, next) {
   try {
-    const { search, category, tag, sort, favorite, pinned, page, limit } = req.query;
+    const { page, limit, search, favorite, pinned, category, tag, sort } = req.query;
 
-    const scalarFilters = { search, category, tag, sort, favorite, pinned, page, limit };
+    // Validate query parameters to reject arrays/objects from repeated or bracketed keys
+    const scalarFilters = { search, category, tag, sort, favorite, pinned };
     for (const [key, value] of Object.entries(scalarFilters)) {
       if (value !== undefined && typeof value !== 'string') {
         return res.status(400).json({
@@ -64,16 +65,38 @@ async function getAllNotes(req, res, next) {
       }
     }
 
+    if (page !== undefined && typeof page !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Query parameter "page" must be a string or number',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    if (limit !== undefined && typeof limit !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Query parameter "limit" must be a string or number',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+
+    // Build filters object — only include keys that were actually provided
+    /** @type {import('../services/notesService').NoteFilters} */
     const filters = {};
-    if (search) filters.search = search;
-    if (category) filters.category = category;
-    if (tag) filters.tag = tag;
-    if (sort) filters.sort = sort;
+    if (search !== undefined) filters.search = search;
     if (favorite !== undefined) filters.favorite = favorite;
     if (pinned !== undefined) filters.pinned = pinned;
+    if (category !== undefined) filters.category = category;
+    if (tag !== undefined) filters.tag = tag;
+    if (sort !== undefined) filters.sort = sort;
 
-    const allNotes = await notesService.getNotesByUser(req.user.userId, filters);
-    const { items: notes, pagination } = notesService.paginateNotes(allNotes, page, limit);
+    const { items: notes, pagination } = await notesService.getPaginatedNotesByUser(
+      req.user.userId,
+      filters,
+      page,
+      limit
+    );
 
     logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
     return res.json({

@@ -123,18 +123,27 @@ async function getProfile(req, res, next) {
 }
 
 /**
+ * @typedef {Object} UpdateProfileBody
+ * @property {string} [username]
+ * @property {string} [email]
+ * @property {string} [currentPassword]
+ * @property {string} [newPassword]
+ */
+
+/**
  * PUT /api/users/profile
- * @param {AuthenticatedRequest} req
+ * @param {import('express').Request<{}, {}, UpdateProfileBody> & { user: AuthenticatedUser }} req
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
  * @returns {Promise<import('express').Response | void>}
  */
 async function updateProfile(req, res, next) {
   try {
+    /** @type {UpdateProfileBody} */
     const { username, email, currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    // Load credential record by userId, targeting the exact account
+    // Load credential record by stable userId (not token email, which may be stale after email change)
     const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
@@ -147,7 +156,7 @@ async function updateProfile(req, res, next) {
       await assertCurrentPassword(currentPassword, user.password_hash);
     }
 
-    // Validate SAME_PASSWORD check before any database write
+    // Validate new password BEFORE writing any profile changes
     if (isPasswordChanging && currentPassword === newPassword) {
       return next(
         new AppError(
@@ -171,16 +180,14 @@ async function updateProfile(req, res, next) {
       newHash = await authService.hashPassword(newPassword);
     }
 
-    // Pass and update only fields changed by the request to keep writes independent
-    const profileUpdates = {};
-    if (username && username !== user.username) {
-      profileUpdates.username = username;
-    }
-    if (isEmailChanging) {
-      profileUpdates.email = email;
-    }
-
     // Atomically execute profile update and password update within a single transaction
+    // Pass null for omitted fields — COALESCE in SQL retains the current DB value
+    /** @type {{ username: string | null, email: string | null }} */
+    const profilePayload = {
+      username: username || null,
+      email: isEmailChanging ? /** @type {string} */ (email) : null,
+    };
+
     await db.transaction(
       /**
        * @param {import('mysql2/promise').PoolConnection} conn
@@ -188,9 +195,7 @@ async function updateProfile(req, res, next) {
        */
       async (conn) => {
         try {
-          if (Object.keys(profileUpdates).length > 0) {
-            await userModel.updateProfile(userId, profileUpdates, conn);
-          }
+          await userModel.updateProfile(userId, profilePayload, conn);
 
           if (isPasswordChanging && newHash) {
             await userModel.updatePassword(userId, newHash, conn);
@@ -200,7 +205,6 @@ async function updateProfile(req, res, next) {
         }
       }
     );
-
     const updatedUser = await userModel.findById(userId);
     logger.info({ event: 'user.profile.updated', userId }, 'User profile updated successfully');
     return res.json({
@@ -225,7 +229,7 @@ async function changePassword(req, res, next) {
     const { currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    // Load credential record by userId, targeting the exact account
+    // Load credential record by stable userId (not token email, which may be stale)
     const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));

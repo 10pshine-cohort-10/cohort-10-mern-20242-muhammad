@@ -3,6 +3,9 @@
 const notesModel = require('../models/notesModel');
 const { sanitizePlainText, sanitizeRichContent } = require('../utils/sanitize');
 
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+
 /**
  * @typedef {Object} NotePayload
  * @property {string} title
@@ -24,10 +27,18 @@ const { sanitizePlainText, sanitizeRichContent } = require('../utils/sanitize');
  */
 
 /**
+ * @typedef {Object} PaginationMeta
+ * @property {number} page
+ * @property {number} limit
+ * @property {number} total
+ * @property {number} totalPages
+ */
+
+/**
  * Asserts note exists and belongs to user.
- * @param {object|null} note
+ * @param {import('../models/notesModel').NoteRow|null} note
  * @param {number} userId
- * @throws {Error} NOTE_NOT_FOUND
+ * @returns {void}
  */
 function assertOwnership(note, userId) {
   if (!note || note.user_id !== userId) {
@@ -51,65 +62,127 @@ function normalizeTags(tags) {
 }
 
 /**
+ * Converts boolean, numeric, or string flag ('true'/'false'/'1'/'0') to 0 or 1.
+ * @param {boolean|number|string|undefined} value
+ * @returns {number}
+ */
+function toFlag(value) {
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'false' || normalized === '0' || normalized === '') return 0;
+    if (normalized === 'true' || normalized === '1') return 1;
+  }
+  return value ? 1 : 0;
+}
+
+/**
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
- * @returns {Promise<object>}
+ * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
 async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }) {
-  const cleanTitle = sanitizePlainText(title);
-  if (!cleanTitle) {
-    const error = new Error('Title is required and must contain readable text');
-    /** @type {any} */ (error).statusCode = 400;
-    /** @type {any} */ (error).code = 'VALIDATION_ERROR';
-    /** @type {any} */ (error).isOperational = true;
-    throw error;
-  }
-  const cleanContent = sanitizeRichContent(content);
+  try {
+    const cleanTitle = sanitizePlainText(title);
+    if (!cleanTitle) {
+      const error = new Error('Title is required and must contain readable text');
+      /** @type {any} */ (error).statusCode = 400;
+      /** @type {any} */ (error).code = 'VALIDATION_ERROR';
+      /** @type {any} */ (error).isOperational = true;
+      throw error;
+    }
+    const cleanContent = sanitizeRichContent(content || '');
 
-  const createPayload = {
-    user_id: userId,
-    title: cleanTitle,
-    content: cleanContent,
-    is_pinned: is_pinned ? 1 : 0,
-  };
+    /** @type {any} */
+    const createPayload = {
+      user_id: userId,
+      title: cleanTitle,
+      content: cleanContent,
+      is_pinned: toFlag(is_pinned),
+    };
 
-  if (category !== undefined) {
-    createPayload.category = sanitizePlainText(category) || 'General';
-  }
-  if (tags !== undefined) {
-    createPayload.tags = normalizeTags(tags);
-  }
-  if (is_favorite !== undefined) {
-    createPayload.is_favorite = is_favorite ? 1 : 0;
-  }
+    if (category !== undefined) {
+      createPayload.category = sanitizePlainText(category) || 'General';
+    }
+    if (tags !== undefined) {
+      createPayload.tags = normalizeTags(tags);
+    }
+    if (is_favorite !== undefined) {
+      createPayload.is_favorite = toFlag(is_favorite);
+    }
 
-  return notesModel.create(createPayload);
+    return await notesModel.create(createPayload);
+  } catch (err) {
+    throw err;
+  }
 }
 
 /**
- * Retrieves all notes for a user matching optional filters.
+ * Retrieves paginated notes for a user directly from SQL storage bounds.
  * @param {number} userId
  * @param {NoteFilters} [filters={}]
- * @returns {Promise<Array<object>>}
+ * @param {string|number} [page=1]
+ * @param {string|number} [limit=DEFAULT_LIMIT]
+ * @returns {Promise<{ items: import('../models/notesModel').NoteRow[], pagination: PaginationMeta }>}
  */
-async function getNotesByUser(userId, filters = {}) {
-  return notesModel.findAllByUser(userId, filters);
+async function getPaginatedNotesByUser(userId, filters = {}, page = 1, limit = DEFAULT_LIMIT) {
+  try {
+    const parsedLimit = limit
+      ? Math.max(1, Math.min(MAX_LIMIT, parseInt(String(limit), 10) || DEFAULT_LIMIT))
+      : DEFAULT_LIMIT;
+    const parsedPage = Math.max(1, parseInt(String(page), 10) || 1);
+
+    const total = await notesModel.countByUser(userId, filters);
+    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
+    const safePage = Math.min(parsedPage, totalPages);
+
+    const items = await notesModel.findAllByUser(userId, {
+      ...filters,
+      page: safePage,
+      limit: parsedLimit,
+    });
+
+    return {
+      items,
+      pagination: {
+        page: safePage,
+        limit: parsedLimit,
+        total,
+        totalPages,
+      },
+    };
+  } catch (err) {
+    throw err;
+  }
 }
 
 /**
- * Paginates in-memory note list.
+ * Retrieves bounded notes for a user.
+ * @param {number} userId
+ * @param {NoteFilters & { page?: number, limit?: number }} [filters={}]
+ * @returns {Promise<import('../models/notesModel').NoteRow[]>}
+ */
+async function getNotesByUser(userId, filters = {}) {
+  try {
+    return await notesModel.findAllByUser(userId, filters);
+  } catch (err) {
+    throw err;
+  }
+}
+
+/**
+ * Paginates an in-memory note list (kept for backwards compatibility).
  * @param {Array<object>} notes
  * @param {string|number} [page=1]
- * @param {string|number} [limit=10]
- * @returns {{ items: Array<object>, pagination: { page: number, limit: number, total: number, totalPages: number } }}
+ * @param {string|number} [limit=DEFAULT_LIMIT]
+ * @returns {{ items: Array<object>, pagination: PaginationMeta }}
  */
 function paginateNotes(notes, page, limit) {
   const list = Array.isArray(notes) ? notes : [];
   const total = list.length;
 
   const parsedPage = Math.max(1, parseInt(String(page), 10) || 1);
-  const parsedLimit = limit ? Math.max(1, Math.min(100, parseInt(String(limit), 10) || 10)) : total || 10;
+  const parsedLimit = limit ? Math.max(1, Math.min(MAX_LIMIT, parseInt(String(limit), 10) || 10)) : total || 10;
   const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
   const safePage = Math.min(parsedPage, totalPages);
 
@@ -131,12 +204,16 @@ function paginateNotes(notes, page, limit) {
  * Gets a single note by id ensuring ownership.
  * @param {number|string} noteId
  * @param {number} userId
- * @returns {Promise<object>}
+ * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
 async function getNoteById(noteId, userId) {
-  const note = await notesModel.findById(noteId, userId);
-  assertOwnership(note, userId);
-  return note;
+  try {
+    const note = await notesModel.findById(noteId, userId);
+    assertOwnership(note, userId);
+    return /** @type {import('../models/notesModel').NoteRow} */ (note);
+  } catch (err) {
+    throw err;
+  }
 }
 
 /**
@@ -144,47 +221,52 @@ async function getNoteById(noteId, userId) {
  * @param {number|string} noteId
  * @param {number} userId
  * @param {Partial<NotePayload>} payload
- * @returns {Promise<object>}
+ * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
 async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite }) {
-  const note = await notesModel.findById(noteId, userId);
-  assertOwnership(note, userId);
+  try {
+    const note = await notesModel.findById(noteId, userId);
+    assertOwnership(note, userId);
 
-  const fields = {};
+    /** @type {Record<string, unknown>} */
+    const fields = {};
 
-  if (title !== undefined) {
-    const cleanTitle = sanitizePlainText(title);
-    if (!cleanTitle) {
-      const error = new Error('Title cannot be empty');
-      /** @type {any} */ (error).statusCode = 400;
-      /** @type {any} */ (error).code = 'VALIDATION_ERROR';
-      /** @type {any} */ (error).isOperational = true;
-      throw error;
+    if (title !== undefined) {
+      const cleanTitle = sanitizePlainText(title);
+      if (!cleanTitle) {
+        const error = new Error('Title cannot be empty');
+        /** @type {any} */ (error).statusCode = 400;
+        /** @type {any} */ (error).code = 'VALIDATION_ERROR';
+        /** @type {any} */ (error).isOperational = true;
+        throw error;
+      }
+      fields.title = cleanTitle;
     }
-    fields.title = cleanTitle;
-  }
 
-  if (content !== undefined) {
-    fields.content = sanitizeRichContent(content);
-  }
+    if (content !== undefined) {
+      fields.content = sanitizeRichContent(content);
+    }
 
-  if (category !== undefined) {
-    fields.category = sanitizePlainText(category) || 'General';
-  }
+    if (category !== undefined) {
+      fields.category = sanitizePlainText(category) || 'General';
+    }
 
-  if (tags !== undefined) {
-    fields.tags = normalizeTags(tags);
-  }
+    if (tags !== undefined) {
+      fields.tags = normalizeTags(tags);
+    }
 
-  if (is_pinned !== undefined) {
-    fields.is_pinned = is_pinned ? 1 : 0;
-  }
+    if (is_pinned !== undefined) {
+      fields.is_pinned = toFlag(is_pinned);
+    }
 
-  if (is_favorite !== undefined) {
-    fields.is_favorite = is_favorite ? 1 : 0;
-  }
+    if (is_favorite !== undefined) {
+      fields.is_favorite = toFlag(is_favorite);
+    }
 
-  return notesModel.update(noteId, userId, fields);
+    return await notesModel.update(noteId, userId, fields);
+  } catch (err) {
+    throw err;
+  }
 }
 
 /**
@@ -194,14 +276,19 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
  * @returns {Promise<void>}
  */
 async function deleteNote(noteId, userId) {
-  const note = await notesModel.findById(noteId, userId);
-  assertOwnership(note, userId);
-  await notesModel.deleteById(noteId, userId);
+  try {
+    const note = await notesModel.findById(noteId, userId);
+    assertOwnership(note, userId);
+    await notesModel.deleteById(noteId, userId);
+  } catch (err) {
+    throw err;
+  }
 }
 
 module.exports = {
   createNote,
   getNotesByUser,
+  getPaginatedNotesByUser,
   paginateNotes,
   getNoteById,
   updateNote,

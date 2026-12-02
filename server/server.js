@@ -18,7 +18,6 @@ process.on('uncaughtException', (err) => {
   logger.error({ err }, 'Uncaught Exception — shutting down');
   process.exit(1);
 });
-
 const app = require('./src/app');
 
 const PORT = process.env.PORT || 5000;

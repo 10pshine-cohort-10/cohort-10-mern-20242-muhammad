@@ -106,29 +106,24 @@ async function create({ name, username, email, password_hash }) {
 }
 
 /**
- * Update user profile dynamically by passed fields (username and/or email).
- * Only sets columns that are actually provided to keep writes independent.
+ * @typedef {Object} UpdateProfileData
+ * @property {string | null} username
+ * @property {string | null} email
+ */
+
+/**
+ * Update user profile (username and/or email).
+ * Pass null for a field to retain its current database value (via COALESCE).
  * @param {number|string} id
- * @param {{ username?: string, email?: string }} data
- * @param {import('mysql2/promise').PoolConnection} [connection]
+ * @param {UpdateProfileData} data
+ * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
  * @returns {Promise<void>}
  */
 async function updateProfile(id, { username, email }, connection = null) {
   try {
-    const setClauses = [];
-    const params = [];
-    if (username !== undefined) {
-      setClauses.push('username = ?');
-      params.push(username);
-    }
-    if (email !== undefined) {
-      setClauses.push('email = ?');
-      params.push(email);
-    }
-    if (setClauses.length === 0) return;
-    setClauses.push('updated_at = NOW()');
-    params.push(id);
-    const sql = `UPDATE users SET ${setClauses.join(', ')} WHERE id = ?`;
+    const sql =
+      'UPDATE users SET username = COALESCE(?, username), email = COALESCE(?, email), updated_at = NOW() WHERE id = ?';
+    const params = [username ?? null, email ?? null, id];
     if (connection) {
       await connection.execute(sql, params);
     } else {
@@ -143,7 +138,7 @@ async function updateProfile(id, { username, email }, connection = null) {
  * Update user password hash.
  * @param {number|string} id
  * @param {string} password_hash
- * @param {import('mysql2/promise').PoolConnection} [connection]
+ * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
  * @returns {Promise<void>}
  */
 async function updatePassword(id, password_hash, connection = null) {
