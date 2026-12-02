@@ -29,7 +29,7 @@ async function query(sql, params) {
     return [rows, fields];
   } catch (err) {
     logger.error(
-      { err: { message: err.message, code: err.code }, sql },
+      { err: { message: err.message, code: err.code } },
       'Database query failed'
     );
     throw err;
@@ -38,7 +38,7 @@ async function query(sql, params) {
 
 /**
  * Test MySQL database connectivity.
- * @returns {Promise<{ success: boolean, message: string }>}
+ * @returns {Promise<{ success: boolean, message: string, code?: string }>}
  */
 async function testConnection() {
   try {

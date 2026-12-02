@@ -1,7 +1,19 @@
 'use strict';
 
 const notesService = require('../services/notesService');
+const logger = require('../config/logger');
 
+/**
+ * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
+ */
+
+/**
+ * Create a new note.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function createNote(req, res, next) {
   try {
     const { title, content, category, tags, is_pinned, is_favorite } = req.body;
@@ -13,6 +25,7 @@ async function createNote(req, res, next) {
       is_pinned,
       is_favorite,
     });
+    logger.info({ event: 'note.created', userId: req.user.userId, noteId: note.id }, 'Note created successfully');
     return res.status(201).json({
       success: true,
       message: 'Note created successfully',
@@ -22,10 +35,6 @@ async function createNote(req, res, next) {
     next(err);
   }
 }
-
-/**
- * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
- */
 
 /**
  * Get all notes for the authenticated user with filtering, sorting, and pagination.
@@ -38,8 +47,7 @@ async function getAllNotes(req, res, next) {
   try {
     const { page, limit, search, favorite, pinned, category, tag, sort } = req.query;
 
-    // Validate query parameters to reject arrays/objects from repeated or bracketed keys
-    const scalarFilters = { search, category, tag, sort, favorite, pinned };
+    const scalarFilters = { search, category, tag, sort, favorite, pinned, page, limit };
     for (const [key, value] of Object.entries(scalarFilters)) {
       if (value !== undefined && typeof value !== 'string') {
         return res.status(400).json({
@@ -50,23 +58,6 @@ async function getAllNotes(req, res, next) {
       }
     }
 
-    if (page !== undefined && typeof page !== 'string') {
-      return res.status(400).json({
-        success: false,
-        message: 'Query parameter "page" must be a string or number',
-        code: 'VALIDATION_ERROR',
-      });
-    }
-
-    if (limit !== undefined && typeof limit !== 'string') {
-      return res.status(400).json({
-        success: false,
-        message: 'Query parameter "limit" must be a string or number',
-        code: 'VALIDATION_ERROR',
-      });
-    }
-
-    // Build filters object — only include keys that were actually provided
     /** @type {import('../services/notesService').NoteFilters} */
     const filters = {};
     if (search !== undefined) filters.search = search;
@@ -83,6 +74,7 @@ async function getAllNotes(req, res, next) {
       limit
     );
 
+    logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
     return res.json({
       success: true,
       message: 'Notes retrieved successfully',
@@ -93,9 +85,17 @@ async function getAllNotes(req, res, next) {
   }
 }
 
+/**
+ * Get a single note by id.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function getNoteById(req, res, next) {
   try {
     const note = await notesService.getNoteById(req.params.id, req.user.userId);
+    logger.debug({ event: 'note.get', userId: req.user.userId, noteId: note.id }, 'Note retrieved');
     return res.json({
       success: true,
       message: 'Note retrieved successfully',
@@ -106,6 +106,13 @@ async function getNoteById(req, res, next) {
   }
 }
 
+/**
+ * Update an existing note.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function updateNote(req, res, next) {
   try {
     const { title, content, category, tags, is_pinned, is_favorite } = req.body;
@@ -117,6 +124,7 @@ async function updateNote(req, res, next) {
       is_pinned,
       is_favorite,
     });
+    logger.info({ event: 'note.updated', userId: req.user.userId, noteId: note.id }, 'Note updated successfully');
     return res.json({
       success: true,
       message: 'Note updated successfully',
@@ -127,13 +135,69 @@ async function updateNote(req, res, next) {
   }
 }
 
+/**
+ * Delete a note by id.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
 async function deleteNote(req, res, next) {
   try {
     await notesService.deleteNote(req.params.id, req.user.userId);
+    logger.info(
+      { event: 'note.deleted', userId: req.user.userId, noteId: Number(req.params.id) },
+      'Note deleted successfully'
+    );
     return res.json({
       success: true,
       message: 'Note deleted successfully',
       data: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Export an owned note in txt, md, or pdf format.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
+async function exportNote(req, res, next) {
+  try {
+    const format = typeof req.query.format === 'string' ? req.query.format : 'txt';
+    const { buffer, contentType, filename } = await notesService.exportNote(
+      req.params.id,
+      req.user.userId,
+      format
+    );
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.status(200).send(buffer);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Import a note from filename and text content.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
+ */
+async function importNote(req, res, next) {
+  try {
+    const { filename, content } = req.body;
+    const note = await notesService.importNote(req.user.userId, { filename, content });
+    logger.info({ event: 'note.imported', userId: req.user.userId, noteId: note.id }, 'Note imported successfully');
+    return res.status(201).json({
+      success: true,
+      message: 'Note imported successfully',
+      data: { note },
     });
   } catch (err) {
     next(err);
@@ -146,4 +210,6 @@ module.exports = {
   getNoteById,
   updateNote,
   deleteNote,
+  exportNote,
+  importNote,
 };
