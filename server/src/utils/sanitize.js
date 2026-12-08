@@ -2,6 +2,7 @@
 
 const sanitizeHtml = require('sanitize-html');
 
+/** @type {Record<string, string>} */
 const HTML_ENTITY_MAP = {
   '&amp;': '&',
   '&lt;': '<',
