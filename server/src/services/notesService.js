@@ -420,7 +420,11 @@ async function importNote(userId, { filename, content }) {
     const baseName = typeof filename === 'string' && filename.trim()
       ? filename.trim().replace(/\.[^.]+$/, '')
       : 'Imported Note';
-    const titleToSave = sanitizePlainText(baseName) ? baseName : 'Imported Note';
+    const cleanBaseTitle = sanitizePlainText(baseName);
+    if (cleanBaseTitle.length > 255) {
+      throw new AppError('Title must not exceed 255 characters', 400, 'VALIDATION_ERROR');
+    }
+    const titleToSave = cleanBaseTitle ? baseName : 'Imported Note';
     const escapedLines = content
       .split(/\r?\n/)
       .map((line) => `<p>${escapeHtml(line)}</p>`)

@@ -183,8 +183,14 @@ async function exportNote(req, res, next) {
 }
 
 /**
+ * @typedef {Object} ImportNoteRequestBody
+ * @property {string} [filename]
+ * @property {string} [content]
+ */
+
+/**
  * Import a note from filename and text content.
- * @param {AuthenticatedNoteRequest} req
+ * @param {AuthenticatedNoteRequest & { body: ImportNoteRequestBody }} req
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
  * @returns {Promise<import('express').Response | void>}

@@ -56,12 +56,15 @@ function errorMiddleware(err, req, res, next) {
     });
   }
 
-  // Catch-all for unexpected / non-operational errors (never log raw parser body or leak stack trace)
+  // Catch-all for unexpected / non-operational errors (exclude raw request body; never leak stack in response)
+  const isParserError = err && /** @type {{ type?: string }} */ (err).type === 'entity.parse.failed';
   logger.error(
     {
       statusCode: typeof err.statusCode === 'number' ? err.statusCode : 500,
       name: err.name || 'Error',
       code: err.code || 'SERVER_ERROR',
+      message: isParserError ? 'Malformed request payload' : err.message,
+      stack: err.stack,
     },
     'Unexpected server error'
   );
