@@ -3,9 +3,25 @@
 const { query } = require('../config/db');
 
 /**
+ * @typedef {Object} UserSummaryRow
+ * @property {number} id
+ * @property {string} name
+ * @property {string} username
+ * @property {string} email
+ */
+
+/**
+ * @typedef {UserSummaryRow & { created_at: Date|string, updated_at: Date|string }} UserRow
+ */
+
+/**
+ * @typedef {UserRow & { password_hash: string }} UserCredentialRow
+ */
+
+/**
  * Find a user by email, including password_hash for auth.
  * @param {string} email
- * @returns {Promise<object|null>}
+ * @returns {Promise<UserCredentialRow|null>}
  */
 async function findByEmail(email) {
   try {
@@ -22,7 +38,7 @@ async function findByEmail(email) {
 /**
  * Find a user by username (without password_hash).
  * @param {string} username
- * @returns {Promise<object|null>}
+ * @returns {Promise<UserSummaryRow|null>}
  */
 async function findByUsername(username) {
   try {
@@ -38,8 +54,8 @@ async function findByUsername(username) {
 
 /**
  * Find a user by ID (without password_hash).
- * @param {number} id
- * @returns {Promise<object|null>}
+ * @param {number|string} id
+ * @returns {Promise<UserRow|null>}
  */
 async function findById(id) {
   try {
@@ -55,8 +71,8 @@ async function findById(id) {
 
 /**
  * Find a user by ID, including password_hash for credential checks.
- * @param {number} id
- * @returns {Promise<object|null>}
+ * @param {number|string} id
+ * @returns {Promise<UserCredentialRow|null>}
  */
 async function findByIdWithPassword(id) {
   try {
@@ -98,7 +114,7 @@ async function create({ name, username, email, password_hash }) {
 /**
  * Update user profile (username and/or email).
  * Pass null for a field to retain its current database value (via COALESCE).
- * @param {number} id
+ * @param {number|string} id
  * @param {UpdateProfileData} data
  * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
  * @returns {Promise<void>}
@@ -120,7 +136,7 @@ async function updateProfile(id, { username, email }, connection = null) {
 
 /**
  * Update user password hash.
- * @param {number} id
+ * @param {number|string} id
  * @param {string} password_hash
  * @param {import('mysql2/promise').PoolConnection | null} [connection=null]
  * @returns {Promise<void>}

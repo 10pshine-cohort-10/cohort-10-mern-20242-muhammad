@@ -2,14 +2,14 @@
 
 require('dotenv').config();
 
-// Validate required environment variables at startup — before any module reads them
+// Validate required environment variables at startup — before loading any module
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
-  throw new Error('JWT_SECRET must be set and non-empty');
+  console.error('JWT_SECRET is missing or empty. Set it before starting the server.');
+  process.exit(1);
 }
 
 const logger = require('./src/config/logger');
 const { ensureNotesSchemaColumns } = require('./src/models/notesModel');
-
 /**
  * Handle uncaught exceptions gracefully.
  * @param {Error} err
@@ -52,7 +52,10 @@ startServer();
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received, shutting down gracefully');
   /** @type {ReturnType<typeof setTimeout>} */
-  const timer = setTimeout(() => process.exit(0), 5000);
+  const timer = setTimeout(() => {
+    logger.error('Forced shutdown due to timeout');
+    process.exit(1);
+  }, 5000);
   timer.unref();
   if (server) {
     server.close(() => {
@@ -72,9 +75,13 @@ process.on('SIGTERM', () => {
  * @returns {void}
  */
 process.on('unhandledRejection', (reason, promise) => {
-  logger.error({ err: reason, promise }, 'Unhandled Rejection — shutting down');
+  const errorObj = reason instanceof Error ? reason : new Error(String(reason));
+  logger.error({ err: errorObj, promise }, 'Unhandled Rejection — shutting down');
   /** @type {ReturnType<typeof setTimeout>} */
-  const timer = setTimeout(() => process.exit(1), 5000);
+  const timer = setTimeout(() => {
+    logger.error('Forced shutdown due to timeout');
+    process.exit(1);
+  }, 5000);
   timer.unref();
   if (server) {
     server.close(() => {
