@@ -1,8 +1,26 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
+/**
+ * @typedef {'light' | 'dark'} ThemeMode
+ */
+
+/**
+ * @typedef {Object} ThemeContextValue
+ * @property {ThemeMode} theme
+ * @property {() => void} toggleTheme
+ * @property {(theme: ThemeMode) => void} setTheme
+ */
+
+/**
+ * @typedef {Object} ThemeProviderProps
+ * @property {React.ReactNode} children
+ * @property {ThemeMode} [initialTheme]
+ */
+
 const STORAGE_KEY = 'inkwell-theme';
 
+/** @type {React.Context<ThemeContextValue>} */
 const ThemeContext = createContext({
   theme: 'light',
   toggleTheme: () => {},
@@ -23,6 +41,11 @@ const getInitialTheme = () => {
   return 'light';
 };
 
+/**
+ * Provides theme state and toggle helpers to descendants.
+ * @param {ThemeProviderProps} props
+ * @returns {JSX.Element}
+ */
 export const ThemeProvider = ({ children, initialTheme }) => {
   const [theme, setTheme] = useState(() => initialTheme || getInitialTheme());
 

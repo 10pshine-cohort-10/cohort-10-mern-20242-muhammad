@@ -22,6 +22,8 @@ const NoteDetailPage = () => {
   const [updatedAt, setUpdatedAt] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  const [loadedNoteId, setLoadedNoteId] = useState(/** @type {string | null} */ (null));
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -30,10 +32,14 @@ const NoteDetailPage = () => {
 
   useEffect(() => {
     let ignore = false;
+    setLoadedNoteId(null);
+    setLoadError('');
+    setError('');
+    setSuccessMsg('');
+
     const loadNote = async () => {
       try {
         setLoading(true);
-        setError('');
         const response = await notesService.getNoteById(id);
         if (ignore) return;
         const note = response?.data?.data?.note;
@@ -45,10 +51,13 @@ const NoteDetailPage = () => {
           setIsPinned(Boolean(note.is_pinned));
           setIsFavorite(Boolean(note.is_favorite));
           setUpdatedAt(note.updated_at || note.created_at);
+          setLoadedNoteId(String(id));
+        } else {
+          setLoadError('Note not found');
         }
       } catch (err) {
         if (ignore) return;
-        setError(err.response?.data?.message || err.message || 'Failed to load note');
+        setLoadError(err.response?.data?.message || err.message || 'Failed to load note');
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -62,6 +71,7 @@ const NoteDetailPage = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (loadedNoteId !== String(id)) return;
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
@@ -137,6 +147,20 @@ const NoteDetailPage = () => {
     return (
       <div className="py-24">
         <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (loadError || loadedNoteId !== String(id)) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div role="alert" className="p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm mb-4">
+          {loadError || 'Unable to load note.'}
+        </div>
+        <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+          <ArrowLeft size={16} strokeWidth={1.75} />
+          <span>Back to Dashboard</span>
+        </Button>
       </div>
     );
   }

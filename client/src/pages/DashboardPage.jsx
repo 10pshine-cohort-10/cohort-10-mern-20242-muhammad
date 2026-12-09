@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Upload, Pin, Star } from 'lucide-react';
 import SearchBar from '../components/notes/SearchBar';
@@ -11,10 +11,12 @@ import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import { useNotes } from '../hooks/useNotes';
 
+const PAGE_LIMIT = 9;
+
 const DashboardPage = () => {
   const {
     notes,
-    pagination = { page: 1, limit: 10, total: 0, totalPages: 1 },
+    pagination = { page: 1, limit: PAGE_LIMIT, total: 0, totalPages: 1 },
     loading,
     error,
     fetchNotes,
@@ -25,7 +27,11 @@ const DashboardPage = () => {
     importNoteFile,
   } = useNotes();
 
-  const [filterParams, setFilterParams] = useState({ sort: 'newest' });
+  const [filterParams, setFilterParams] = useState({ sort: 'newest', page: 1, limit: PAGE_LIMIT });
+  const latestFiltersRef = useRef(filterParams);
+  latestFiltersRef.current = filterParams;
+  const fileInputRef = useRef(null);
+
   const [sidebarFilter, setSidebarFilter] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [noteToDelete, setNoteToDelete] = useState(null);
@@ -38,6 +44,7 @@ const DashboardPage = () => {
   const [newIsPinned, setNewIsPinned] = useState(false);
   const [newIsFavorite, setNewIsFavorite] = useState(false);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
@@ -53,7 +60,7 @@ const DashboardPage = () => {
   }, [searchParams, setSearchParams]);
 
   const handleFilterChange = useCallback((params) => {
-    setFilterParams(params);
+    setFilterParams({ ...params, page: 1, limit: PAGE_LIMIT });
     if (params.favorite === 'true') {
       setSidebarFilter('favorite');
     } else if (params.pinned === 'true') {
@@ -67,6 +74,8 @@ const DashboardPage = () => {
     setSidebarFilter(type);
     setFilterParams((prev) => ({
       ...prev,
+      page: 1,
+      limit: PAGE_LIMIT,
       pinned: type === 'pinned' ? 'true' : undefined,
       favorite: type === 'favorite' ? 'true' : undefined,
     }));
@@ -107,7 +116,7 @@ const DashboardPage = () => {
       setNewTags('');
       setNewIsPinned(false);
       setNewIsFavorite(false);
-      fetchNotes(filterParams);
+      fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setFormError(err.response?.data?.message || err.message || 'Failed to save note');
     } finally {
@@ -119,12 +128,13 @@ const DashboardPage = () => {
     const file = e.target.files?.[0];
     if (!file || !importNoteFile) return;
 
+    setActionError('');
     try {
       const content = await file.text();
       await importNoteFile({ filename: file.name, content });
-      fetchNotes(filterParams);
+      fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setFormError(err.response?.data?.message || err.message || 'Could not import file');
+      setActionError(err.response?.data?.message || err.message || 'Could not import file');
     } finally {
       e.target.value = '';
     }
@@ -137,38 +147,41 @@ const DashboardPage = () => {
   const handleConfirmDelete = async () => {
     if (!noteToDelete) return;
     setIsDeleting(true);
+    setActionError('');
     try {
       await deleteNote(noteToDelete);
       setNoteToDelete(null);
-      fetchNotes(filterParams);
+      fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setFormError(err.message || 'Could not delete note');
+      setActionError(err.message || 'Could not delete note');
     } finally {
       setIsDeleting(false);
     }
   };
 
   const handlePin = async (id, currentPin) => {
+    setActionError('');
     try {
       await togglePin(id, currentPin);
-      fetchNotes(filterParams);
+      fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setFormError(err.message || 'Could not update pin status');
+      setActionError(err.message || 'Could not update pin status');
     }
   };
 
   const handleFavorite = async (id, currentFav) => {
     if (!toggleFavorite) return;
+    setActionError('');
     try {
       await toggleFavorite(id, currentFav);
-      fetchNotes(filterParams);
+      fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setFormError(err.message || 'Could not update favorite status');
+      setActionError(err.message || 'Could not update favorite status');
     }
   };
 
   const handlePageChange = (nextPage) => {
-    setFilterParams((prev) => ({ ...prev, page: nextPage, limit: prev.limit || 9 }));
+    setFilterParams((prev) => ({ ...prev, page: nextPage, limit: PAGE_LIMIT }));
   };
 
   const pinnedCount = notes.filter((n) => Boolean(n.is_pinned)).length;
@@ -188,17 +201,23 @@ const DashboardPage = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <label className="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium border border-subtle bg-surface text-primary hover:bg-canvas transition-colors duration-150">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.md,.html,.json"
+            onChange={handleFileImport}
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Import note file"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => fileInputRef.current?.click()}
+          >
             <Upload size={16} strokeWidth={1.75} className="text-muted" />
             <span>Import File</span>
-            <input
-              type="file"
-              accept=".txt,.md,.html,.json"
-              onChange={handleFileImport}
-              className="hidden"
-              aria-label="Import note file"
-            />
-          </label>
+          </Button>
 
           <Button
             onClick={() => {
@@ -212,9 +231,9 @@ const DashboardPage = () => {
         </div>
       </div>
 
-      {error && (
-        <div className="mb-6 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
-          {error}
+      {(error || actionError) && (
+        <div role="alert" className="mb-6 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
+          {actionError || error}
         </div>
       )}
 

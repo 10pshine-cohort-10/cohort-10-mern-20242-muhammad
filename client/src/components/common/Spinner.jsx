@@ -2,6 +2,16 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Loader2 } from 'lucide-react';
 
+/**
+ * @typedef {Object} SpinnerProps
+ * @property {'sm' | 'md' | 'lg'} [size]
+ */
+
+/**
+ * Loading spinner indicator.
+ * @param {SpinnerProps} props
+ * @returns {JSX.Element}
+ */
 const Spinner = ({ size = 'md' }) => {
   const iconSizes = {
     sm: 16,

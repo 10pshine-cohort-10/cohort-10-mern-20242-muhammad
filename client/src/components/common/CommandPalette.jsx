@@ -7,19 +7,41 @@ import { useTheme } from '../../context/ThemeContext';
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
+/**
+ * @typedef {Object} CommandNoteItem
+ * @property {number | string} id
+ * @property {string} title
+ * @property {string} [content_text]
+ */
+
+/**
+ * @typedef {Object} CommandPaletteProps
+ * @property {boolean} [isOpen]
+ * @property {() => void} onClose
+ * @property {CommandNoteItem[]} [notes]
+ * @property {() => void} [onNewNote]
+ * @property {(query: string) => void} [onQueryChange]
+ */
+
+/**
+ * Keyboard-accessible command palette for quick navigation, theme toggling, and note search.
+ * @param {CommandPaletteProps} props
+ * @returns {JSX.Element | null}
+ */
+const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const dialogRef = useRef(null);
-  const inputRef = useRef(null);
-  const previousFocusRef = useRef(null);
+  const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const previousFocusRef = useRef(/** @type {HTMLElement | null} */ (null));
   const navigate = useNavigate();
   const { toggleTheme } = useTheme();
 
   useEffect(() => {
     if (isOpen) {
-      previousFocusRef.current = document.activeElement;
+      previousFocusRef.current = /** @type {HTMLElement | null} */ (document.activeElement);
       setQuery('');
+      onQueryChange?.('');
       setActiveIndex(0);
       inputRef.current?.focus();
       return () => {
@@ -29,7 +51,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
       };
     }
     return undefined;
-  }, [isOpen]);
+  }, [isOpen, onQueryChange]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -95,14 +117,15 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
 
   if (!isOpen) return null;
 
+  /** @param {React.KeyboardEvent<HTMLDivElement>} e */
   const handleKeyDown = (e) => {
     if (e.key === 'Tab' && dialogRef.current) {
       const focusables = Array.from(dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
         (el) => !el.hasAttribute('disabled')
       );
       if (focusables.length > 0) {
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
+        const first = /** @type {HTMLElement} */ (focusables[0]);
+        const last = /** @type {HTMLElement} */ (focusables[focusables.length - 1]);
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
@@ -116,9 +139,11 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      inputRef.current?.focus();
       setActiveIndex((prev) => (items.length ? (prev + 1) % items.length : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      inputRef.current?.focus();
       setActiveIndex((prev) => (items.length ? (prev - 1 + items.length) % items.length : 0));
     } else if (e.key === 'Enter' && e.target === inputRef.current && items[activeIndex]) {
       e.preventDefault();
@@ -145,7 +170,11 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote }) => {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setQuery(val);
+              onQueryChange?.(val);
+            }}
             placeholder="Type a command or search notes..."
             className="w-full bg-transparent text-sm text-primary placeholder:text-muted focus:outline-none"
           />
@@ -198,6 +227,7 @@ CommandPalette.propTypes = {
   onClose: PropTypes.func,
   notes: PropTypes.arrayOf(PropTypes.object),
   onNewNote: PropTypes.func,
+  onQueryChange: PropTypes.func,
 };
 
 export default CommandPalette;

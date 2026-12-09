@@ -6,8 +6,16 @@ const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
+ * @typedef {Object} ModalProps
+ * @property {boolean} [isOpen]
+ * @property {() => void} [onClose]
+ * @property {string} [title]
+ * @property {React.ReactNode} [children]
+ */
+
+/**
  * Accessible Modal dialog with focus containment, Escape dismissal, and focus restoration.
- * @param {{ isOpen?: boolean, onClose?: () => void, title?: string, children?: React.ReactNode }} props
+ * @param {ModalProps} props
  * @returns {JSX.Element | null}
  */
 const Modal = ({ isOpen, onClose, title, children }) => {
@@ -34,8 +42,13 @@ const Modal = ({ isOpen, onClose, title, children }) => {
       }
     }
 
+    /** @param {KeyboardEvent} e */
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && onCloseRef.current) {
+      if (
+        e.key === 'Escape' &&
+        onCloseRef.current &&
+        (!dialogNode || dialogNode.contains(/** @type {Node | null} */ (e.target)))
+      ) {
         e.preventDefault();
         onCloseRef.current();
         return;

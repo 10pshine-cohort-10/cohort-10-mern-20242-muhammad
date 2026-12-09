@@ -35,9 +35,15 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const startupSupersededRef = useRef(false);
 
+  /**
+   * Explicitly update the authenticated user and mark startup probe superseded.
+   * @param {AuthUser | null} nextUser
+   * @returns {void}
+   */
   const setUser = useCallback((nextUser) => {
     startupSupersededRef.current = true;
     setUserState(nextUser);
+    setLoading(false);
   }, []);
 
   useEffect(() => {

@@ -48,7 +48,10 @@ const Navbar = ({ onOpenCommandPalette }) => {
         <div className="flex justify-between h-14 items-center">
           {/* Brand Logo */}
           <div className="flex items-center">
-            <Link to={isAuthenticated ? '/dashboard' : '/login'} className="focus:outline-none">
+            <Link
+              to={isAuthenticated ? '/dashboard' : '/login'}
+              className="rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+            >
               <InkwellLogo size="md" />
             </Link>
           </div>
@@ -166,7 +169,7 @@ const Navbar = ({ onOpenCommandPalette }) => {
             <button
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 rounded-lg text-muted hover:text-primary hover:bg-canvas focus:outline-none"
+              className="p-2 rounded-lg text-muted hover:text-primary hover:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent"
               aria-label="Toggle Menu"
             >
               {menuOpen ? (

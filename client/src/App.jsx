@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-route
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useAuth } from './hooks/useAuth';
+import { useDebounce } from './hooks/useDebounce';
 import * as notesService from './services/notesService';
 import Navbar from './components/common/Navbar';
 import CommandPalette from './components/common/CommandPalette';
@@ -13,9 +14,23 @@ import DashboardPage from './pages/DashboardPage';
 import NoteDetailPage from './pages/NoteDetailPage';
 import ProfilePage from './pages/ProfilePage';
 
+/**
+ * @typedef {Object} PaletteState
+ * @property {number | null} userId
+ * @property {import('./services/notesService').NoteItem[]} notes
+ */
+
+/**
+ * Application route shell with user-scoped command palette.
+ * @returns {JSX.Element}
+ */
 function AppRoutes() {
   const [commandOpen, setCommandOpen] = useState(false);
-  const [paletteState, setPaletteState] = useState({ userId: null, notes: [] });
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const debouncedPaletteQuery = useDebounce(paletteQuery, 200);
+  const [paletteState, setPaletteState] = useState(
+    /** @type {PaletteState} */ ({ userId: null, notes: [] })
+  );
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
@@ -23,6 +38,7 @@ function AppRoutes() {
     if (!isAuthenticated || !user?.id) {
       setPaletteState({ userId: null, notes: [] });
       setCommandOpen(false);
+      setPaletteQuery('');
       return undefined;
     }
 
@@ -30,23 +46,36 @@ function AppRoutes() {
 
     let ignore = false;
     const currentUserId = user.id;
+    const params = debouncedPaletteQuery.trim()
+      ? { search: debouncedPaletteQuery.trim(), limit: 20 }
+      : { limit: 20 };
+
     notesService
-      .getNotes({ limit: 20 })
-      .then((res) => {
-        if (!ignore) {
-          setPaletteState({
-            userId: currentUserId,
-            notes: res?.data?.data?.notes || [],
-          });
+      .getNotes(params)
+      .then(
+        /**
+         * @param {import('./services/notesService').NotesApiEnvelope<{ notes: import('./services/notesService').NoteItem[], pagination: import('./services/notesService').PaginationMeta }>} res
+         */
+        (res) => {
+          if (!ignore) {
+            setPaletteState({
+              userId: currentUserId,
+              notes: res?.data?.data?.notes || [],
+            });
+          }
         }
-      })
-      .catch(() => { });
+      )
+      .catch(() => {});
     return () => {
       ignore = true;
     };
-  }, [commandOpen, isAuthenticated, user?.id]);
+  }, [commandOpen, debouncedPaletteQuery, isAuthenticated, user?.id]);
 
   useEffect(() => {
+    /**
+     * Toggle command palette on Ctrl+K / Cmd+K.
+     * @param {KeyboardEvent} e
+     */
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -67,8 +96,12 @@ function AppRoutes() {
       <Navbar onOpenCommandPalette={() => setCommandOpen(true)} />
       <CommandPalette
         isOpen={isAuthenticated && commandOpen}
-        onClose={() => setCommandOpen(false)}
+        onClose={() => {
+          setCommandOpen(false);
+          setPaletteQuery('');
+        }}
         notes={scopedPaletteNotes}
+        onQueryChange={setPaletteQuery}
         onNewNote={() => navigate('/dashboard?new=1')}
       />
       <main>
@@ -107,6 +140,10 @@ function AppRoutes() {
   );
 }
 
+/**
+ * Root application component.
+ * @returns {JSX.Element}
+ */
 export default function App() {
   return (
     <BrowserRouter>
