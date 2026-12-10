@@ -33,11 +33,11 @@ const ProfilePage = () => {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   useEffect(() => {
-    if (user && !profileLoading) {
+    if (user) {
       setUsername(user.username || '');
       setEmail(user.email || '');
     }
-  }, [user, profileLoading]);
+  }, [user]);
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
@@ -182,7 +182,7 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={profileCurrentPassword}
-            onChange={(e) => {
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
               setProfileCurrentPassword(e.target.value);
               if (e.target.value) {
                 setProfileCurrentPasswordError('');

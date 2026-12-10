@@ -1,6 +1,6 @@
 # 📑 Inkwell Notes Application — Ultimate Presentation & Project Master Guide
 > 🎯 **10Pearls Shine Cohort 10 — Comprehensive Architecture, Command Manual & Viva Prep**  
-> 📌 **Workspace Directory:** `c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad`  
+> 📌 **Repository Root:** `./` (project root folder)  
 > 🌐 **Live URLs:** Frontend: [http://localhost:5173](http://localhost:5173) | Backend API: [http://localhost:5000](http://localhost:5000)
 
 ---
@@ -12,10 +12,10 @@
    - [B. Backend Server Commands](#b-backend-server-commands-run-inside-server)
    - [C. Frontend Client Commands](#c-frontend-client-commands-run-inside-client)
    - [D. Database & Migration Commands](#d-database--migration-commands)
-   - [E. Docker & SonarQube Quality Scanner Commands](#e-docker--sonarqube-quality-scanner-commands)
+   - [E. SonarQube Quality Scanner Commands](#e-sonarqube-quality-scanner-commands)
 3. [🧪 Testing Breakdown: Frontend vs Backend (Kis Tool Se Kya Test Ho Raha Hai?)](#3--testing-breakdown-frontend-vs-backend)
-   - [Backend Testing Stack (Mocha + Chai + Sinon + Supertest + NYC)](#backend-testing-stack-78-tests)
-   - [Frontend Testing Stack (Jest + React Testing Library + Babel)](#frontend-testing-stack-51-tests)
+   - [Backend Testing Stack (Mocha + Chai + Sinon + Supertest + NYC)](#backend-testing-stack-mocha--chai--sinon--supertest--nyc)
+   - [Frontend Testing Stack (Jest + React Testing Library + Babel)](#frontend-testing-stack-jest--react-testing-library--babel)
 4. [🟢 Node.js Kahan aur Kaise Use Ho Raha Hai?](#4--nodejs-kahan-aur-kaise-use-ho-raha-hai)
 5. [⚛️ React Kahan aur Kaise Use Ho Raha Hai?](#5-️-react-kahan-aur-kaise-use-ho-raha-hai)
 6. [🛣️ Routers Ka Jaiza: React Router DOM vs Express Router](#6-️-routers-ka-jaiza-react-router-dom-vs-express-router)
@@ -38,7 +38,7 @@ Jab aap presentation shuru karein, toh yeh opening pitch aapko strong aur profes
 > 1. **Clean 4-Layer Architecture:** Backend par humne Controllers, Services, Models aur Routers ko alag rakha hai, jo industry-standard maintainability deta hai.  
 > 2. **Production-Grade Security:** Humne authentication ke liye JWT ko localStorage mein save nahi kiya, balke **HttpOnly SameSite=Strict secure cookies** use ki hain taake XSS aur CSRF attacks namumkin ho jayein. Saath hi XSS sanitization (DOMPurify + sanitize-html), rate limiting aur SQL prepared statements lagaye hain.  
 > 3. **Relational Data Integrity with MySQL:** Humne MongoDB ki jagah MySQL 8 use kiya hai, connection pooling (10 connections) aur Foreign Key cascade delete ke saath.  
-> 4. **Rigorous Quality Gate:** Humare paas **129 Automated Tests** hain (78 Backend + 51 Frontend) with **72.4% Code Coverage**, aur project ne **SonarQube Quality Gate Grade AAA** (Zero Vulnerabilities, Zero Bugs) pass kiya hai."*
+> 4. **Testing & Quality Tooling:** Backend ke liye **Mocha + Chai + Sinon + Supertest + NYC** aur frontend ke liye **Jest + React Testing Library** configured hain, aur code quality checks ke liye SonarQube scanner setup hai."*
 
 ---
 
@@ -49,28 +49,26 @@ Yahan project ki har ek command, uska working folder, aur uske peeche chalne wal
 ---
 
 ### A. Root Monorepo Commands (Run from Project Root)
-📁 **Working Directory:** `c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad`
+📁 **Working Directory:** Repository root (`./`)
 
 | Command | Peeche Kya Tool Chalta Hai? | Yeh Command Kya Karti Hai? (Tafseel) |
 |:---|:---|:---|
 | `npm run install:all` | `npm CLI` (`--prefix`) | Server aur Client dono folders ke andar jaa kar unke tamam dependencies package download aur install karta hai. Ek hi command se poora project setup ho jata hai. |
 | `npm run dev:server` | `nodemon` via npm | Backend Express server ko development mode mein start karta hai port `5000` par. Jab bhi backend ki koi file change hogi, server khud-ba-khud restart ho jayega. |
 | `npm run dev:client` | `vite` via npm | Frontend React app ko development mode mein run karta hai port `5173` par. Hot Module Replacement (HMR) ki madad se page reload kiye baghair live changes show hoti hain. |
-| `npm run start:server` | `node server.js` | Backend server ko production mode mein start karta hai (bina nodemon ke, normal single-process run). |
+| `npm run start:server` | `node server.js` | Backend server ko single-process mode mein start karta hai (production deployment ke liye pehle `NODE_ENV=production` set karna zaroori hai taake `Secure` cookies enable hon). |
 | `npm run build:client` | `vite build` | React frontend ka production-ready optimized aur minified HTML, CSS, aur JS bundle banata hai jo `client/dist` folder mein save hota hai. |
-| `npm run test:all` | `Mocha` + `Jest` | Ek sath backend ke 78 tests aur frontend ke 51 tests chalata hai (Total 129 tests). |
-| `npm run test:server` | `Mocha` | Sirf backend ke automated unit aur integration tests run karta hai. |
-| `npm run test:client` | `Jest` | Sirf frontend React components aur hooks ke unit tests run karta hai. |
-| `npm run docker:up` | `Docker Compose` | Background mein SonarQube server aur uski database ka Docker container start karta hai (`docker compose up -d`). |
-| `npm run docker:down` | `Docker Compose` | Running Docker containers ko safely stop aur remove karta hai. |
+| `npm run test:all` | `Mocha` + `Jest` | Root se `test:server` aur `test:client` dono test scripts sequentially run karta hai. |
+| `npm run test:server` | `Mocha` | Sirf backend ke unit tests (`tests/unit/**/*.test.js`) run karta hai. Integration tests ke liye `server/` mein `npm run test:integration` alag run hota hai. |
+| `npm run test:client` | `Jest` | Sirf frontend React components aur hooks ke unit tests (`jest --passWithNoTests`) run karta hai. |
 
 ---
 
 ### B. Backend Server Commands (Run inside `server/`)
-📁 **Working Directory:** `c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\server`
+📁 **Working Directory:** `server/`
 
 ```powershell
-cd c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\server
+cd server
 ```
 
 | Command | Tool / Engine | Tafseel aur Maqsad |
@@ -86,10 +84,10 @@ cd c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\server
 ---
 
 ### C. Frontend Client Commands (Run inside `client/`)
-📁 **Working Directory:** `c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\client`
+📁 **Working Directory:** `client/`
 
 ```powershell
-cd c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\client
+cd client
 ```
 
 | Command | Tool / Engine | Tafseel aur Maqsad |
@@ -97,52 +95,53 @@ cd c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\client
 | `npm run dev` | `Vite` | Local development server chalata hai [http://localhost:5173](http://localhost:5173) par. Bohat fast startup deta hai. |
 | `npm run build` | `Vite` + `Rollup` | React components, Tailwind styles, aur assets ko compile karke deployment ke liye bundle banata hai. |
 | `npm run preview` | `Vite preview` | Production build (`dist` folder) ko locally test karne ke liye temporary server chalata hai. |
-| `npm test` | `Jest` + `Babel` | Frontend ke tamam 51 component aur hook tests ko run karta hai. |
+| `npm test` | `Jest` + `Babel` | Frontend ke Jest unit tests (`jest --passWithNoTests`) ko run karta hai. |
 | `npm run test:coverage` | `Jest --coverage` | Frontend components ki line, branch, aur function coverage calculate karta hai aur `coverage/lcov.info` banata hai. |
 
 ---
 
 ### D. Database & Migration Commands
-📁 **Working Directory:** Root ya Server
+📁 **Working Directory:** Repository root (`./`)
 
 ```powershell
-# MySQL server mein schema.sql file import karna (Tables aur Indexes banana):
-mysql -u root -p < c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\database\schema.sql
+# PowerShell mein MySQL server mein schema.sql import karna (Tables aur Indexes banana):
+Get-Content database/schema.sql | mysql -u root -p
 
 # Ya agar password nahi hai (default XAMPP/WAMP):
-mysql -u root < c:\Users\Farhan\Desktop\10pearls\cohort-10-mern-20242-muhammad\database\schema.sql
+Get-Content database/schema.sql | mysql -u root
+
+# Ya cmd.exe redirection ke zariye:
+cmd /c "mysql -u root -p < database\schema.sql"
 ```
 
 ---
 
-### E. Docker & SonarQube Quality Scanner Commands
-📁 **Working Directory:** Root
+### E. SonarQube Quality Scanner Commands
+📁 **Working Directory:** Repository root (`./`)
+*(Note: Is repository mein Docker Compose file shamil nahi hai; SonarQube scan chalane ke liye aapke paas local ya remote SonarQube server pehle se running hona chahiye.)*
 
 ```powershell
-# 1. SonarQube Server Container Start Karna (Port 9000 par start hoga)
-docker compose up -d
-
-# 2. Dono test coverage reports generate karna (Zaroori step pehle scan ke)
+# 1. Coverage reports generate karna (Zaroori step scan se pehle)
 cd server ; npm run coverage ; cd ../client ; npm run test:coverage ; cd ..
 
-# 3. SonarQube Scanner Run Karna (Code Audit & Quality Gate Verification)
-sonar-scanner -Dsonar.token=sqa_d20f2920adb3c9cc1aafa3ad5c38c74fb72d1903
+# 2. SonarQube Scanner Run Karna (Apne SonarQube server aur token ke sath)
+sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
 ```
 
 ---
 
 ## 3. 🧪 Testing Breakdown: Frontend vs Backend
 
-Evaluators testing par sab se zyada focus karte hain. Yahan clear breakdown hai ke frontend aur backend kis kis library se test ho rahe hain:
+Evaluators testing par sab se zyada focus karte hain. Yahan clear breakdown hai ke frontend aur backend kis kis library se configure kiye gaye hain:
 
 ```
                                ┌────────────────────────────────────────┐
-                               │   Total Test Suite: 129 Tests Total    │
+                               │     Monorepo Testing Architecture      │
                                └───────────────────┬────────────────────┘
                                                    │
                         ┌──────────────────────────┴──────────────────────────┐
                         ▼                                                     ▼
-      [Backend: 78 Tests (Mocha Stack)]                     [Frontend: 51 Tests (Jest Stack)]
+      [Backend Stack (Mocha Stack)]                         [Frontend Stack (Jest Stack)]
        • Test Runner: Mocha                                  • Test Runner: Jest
        • Assertions: Chai (`expect`, `should`)               • DOM Environment: jsdom
        • Mocking & Spying: Sinon                             • Component Testing: React Testing Library
@@ -152,7 +151,7 @@ Evaluators testing par sab se zyada focus karte hain. Yahan clear breakdown hai 
 
 ---
 
-### Backend Testing Stack (78 Tests)
+### Backend Testing Stack (Mocha + Chai + Sinon + Supertest + NYC)
 
 1. **Mocha (`^10.4.0`):**
    - Yeh **Test Runner** hai jo test files (`*.test.js`) ko dhoondta hai, `describe()` aur `it()` blocks ko sequentially execute karta hai.
@@ -167,7 +166,7 @@ Evaluators testing par sab se zyada focus karte hain. Yahan clear breakdown hai 
 
 ---
 
-### Frontend Testing Stack (51 Tests)
+### Frontend Testing Stack (Jest + React Testing Library + Babel)
 
 1. **Jest (`^29.7.0`):**
    - Yeh Facebook ka banaya hua **Test Runner aur Assertion Engine** hai jo frontend tests ko execute karta hai.
@@ -264,21 +263,21 @@ Donon routers ka project mein alag alag role hai:
 * **Library:** `express.Router()`
 * **Role:** REST API endpoints expose karna.
 * **Mounted in `server/src/app.js`:**
-  * `/api/auth` ➔ [authRoutes.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/routes/authRoutes.js) (Register, Login, Logout, Me)
-  * `/api/notes` ➔ [notesRoutes.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/routes/notesRoutes.js) (CRUD, Import, Export)
-  * `/api/users` ➔ [userRoutes.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/routes/userRoutes.js) (Profile & Password update)
+  * `/api/auth` ➔ [authRoutes.js](server/src/routes/authRoutes.js) (Register, Login, Logout, Me)
+  * `/api/notes` ➔ [notesRoutes.js](server/src/routes/notesRoutes.js) (CRUD, Import, Export)
+  * `/api/users` ➔ [userRoutes.js](server/src/routes/userRoutes.js) (Profile & Password update)
 
 ---
 
 ## 7. 🗄️ MySQL Deep Dive: Files, Schema, aur Connection Pool
 
 ### 📁 MySQL Files:
-1. **Schema File:** [database/schema.sql](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/database/schema.sql)
-2. **Connection Pool File:** [server/src/config/db.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/config/db.js)
-3. **Database Config:** [server/.env](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/.env) (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`)
+1. **Schema File:** [database/schema.sql](database/schema.sql)
+2. **Connection Pool File:** [server/src/config/db.js](server/src/config/db.js)
+3. **Database Config Template:** [server/.env.example](server/.env.example) (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`)
 4. **Data Models:**
-   - [server/src/models/userModel.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/models/userModel.js)
-   - [server/src/models/notesModel.js](file:///c:/Users/Farhan/Desktop/10pearls/cohort-10-mern-20242-muhammad/server/src/models/notesModel.js)
+   - [server/src/models/userModel.js](server/src/models/userModel.js)
+   - [server/src/models/notesModel.js](server/src/models/notesModel.js)
 
 ---
 
@@ -391,8 +390,8 @@ In 10 sawalaat ke jawabaat agar aap achi tarah samajh lein toh presentation mein
 
 ### Q3: Frontend aur Backend testing kis kis library se ho rahi hai?
 > **Answer:**  
-> - *"Backend par hum **Mocha** (Test runner), **Chai** (Assertions), **Sinon** (Mocks and stubs), **Supertest** (API endpoint HTTP integration testing), aur **NYC** (Code coverage) use kar rahe hain (78 tests)."*  
-> - *"Frontend par hum **Jest** (Test runner), **React Testing Library** (Component DOM testing), **user-event** (User interactions), aur **Babel** use kar rahe hain (51 tests)."*
+> - *"Backend par hum **Mocha** (Test runner), **Chai** (Assertions), **Sinon** (Mocks and stubs), **Supertest** (API endpoint HTTP integration testing), aur **NYC** (Code coverage) use kar rahe hain."*  
+> - *"Frontend par hum **Jest** (Test runner), **React Testing Library** (Component DOM testing), **user-event** (User interactions), aur **Babel** use kar rahe hain."*
 
 ### Q4: Connection Pool kya hota hai aur single connection se behtar kyun hai?
 > **Answer:** *"Single connection har API request par naya TCP handshake karta hai jisse latency barh jati hai aur traffic barhne par database crash ho sakta hai. Connection Pool 10 ready connections ka group bana kar rakhta hai. Request aane par connection borrow hota hai aur query complete hone par pool mein wapas return ho jata hai."*
@@ -403,8 +402,8 @@ In 10 sawalaat ke jawabaat agar aap achi tarah samajh lein toh presentation mein
 ### Q6: XSS (Cross-Site Scripting) se bachne ke liye kya implement kiya hai?
 > **Answer:** *"Humne two-layer defense lagayi hai: Backend par `sanitize-html` library malicious scripts aur dangerous attributes (jaise `<script>`, `onload=`) ko strip kar deti hai, aur Frontend par render karte waqt `DOMPurify` HTML ko sanitize karta hai."*
 
-### Q7: SonarQube par aapka result kya hai?
-> **Answer:** *"Sir, hamara SonarQube Quality Gate **PASSED** hai with **Grade AAA**: Security Rating A (0 Vulnerabilities), Reliability Rating A (0 Bugs), Maintainability Rating A (Technical debt under 5%), aur 0% code duplication with 72.4% test coverage."*
+### Q7: SonarQube kis tarah code quality verify karta hai?
+> **Answer:** *"Hum `nyc` (backend) aur `jest --coverage` (frontend) se `lcov.info` reports generate karke `sonar-scanner` ke zariye SonarQube server par bhejte hain, jo security vulnerabilities, bugs, code smells, aur duplication check karta hai."*
 
 ### Q8: Tiptap Editor ka kya faida hai?
 > **Answer:** *"Normal textarea mein formatting nahi ho sakti. Tiptap ek headless, extensible rich-text framework hai jo user ko Bold, Italic, Headings, Bullet Lists aur Quotes likhne ki sahulat deta hai aur clean, structured HTML produce karta hai."*
@@ -415,9 +414,11 @@ In 10 sawalaat ke jawabaat agar aap achi tarah samajh lein toh presentation mein
 ### Q10: Project ko locally run karne ki main commands kya hain?
 > **Answer:**  
 > 1. Root se dependencies install: `npm run install:all`  
-> 2. Backend run: `npm run dev:server` (Port 5000)  
-> 3. Frontend run: `npm run dev:client` (Port 5173)  
-> 4. Tests run: `npm run test:all` (129 tests)
+> 2. Environment setup: `server/.env.example` ko `server/.env` mein copy karein aur `JWT_SECRET` (startup ke liye mandatory) aur MySQL credentials (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) set karein.  
+> 3. Database initialize: `Get-Content database/schema.sql | mysql -u root -p`  
+> 4. Backend run: `npm run dev:server` (Port 5000)  
+> 5. Frontend run: `npm run dev:client` (Port 5173)  
+> 6. Tests run: `npm run test:all` (aur integration tests ke liye `server/` mein `npm run test:integration`)
 
 ---
 *Good Luck for your 10Pearls Shine Cohort 10 Presentation! 🚀*

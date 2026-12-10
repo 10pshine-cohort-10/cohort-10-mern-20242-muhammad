@@ -50,6 +50,15 @@ const SELECT_COLUMNS =
  */
 
 /**
+ * Escape SQL LIKE wildcard and escape characters (\, %, _).
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
  * Build shared WHERE clause and bind parameters for note queries.
  * @param {number} userId
  * @param {NoteFilterOptions} [options={}]
@@ -62,7 +71,7 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
 
   if (search && search.trim()) {
     whereSql += ' AND (title LIKE ? OR content_text LIKE ?)';
-    const searchPattern = `%${search.trim()}%`;
+    const searchPattern = `%${escapeLikePattern(search.trim())}%`;
     params.push(searchPattern, searchPattern);
   }
 
@@ -81,7 +90,7 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
 
   if (tag?.trim()) {
     whereSql += ' AND tags LIKE ?';
-    params.push(`%${tag.trim()}%`);
+    params.push(`%${escapeLikePattern(tag.trim())}%`);
   }
 
   return { whereSql, params };

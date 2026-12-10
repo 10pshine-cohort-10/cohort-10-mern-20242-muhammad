@@ -13,6 +13,8 @@ import { useNotes } from '../hooks/useNotes';
 
 const PAGE_LIMIT = 9;
 
+/** @typedef {import('../services/notesService').NoteListParams} NoteListParams */
+
 const DashboardPage = () => {
   const {
     notes,
@@ -27,9 +29,14 @@ const DashboardPage = () => {
     importNoteFile,
   } = useNotes();
 
-  const [filterParams, setFilterParams] = useState({ sort: 'newest', page: 1, limit: PAGE_LIMIT });
+  /** @type {[NoteListParams, React.Dispatch<React.SetStateAction<NoteListParams>>]} */
+  const [filterParams, setFilterParams] = useState(
+    /** @type {NoteListParams} */ ({ sort: 'newest', page: 1, limit: PAGE_LIMIT })
+  );
+  /** @type {React.MutableRefObject<NoteListParams>} */
   const latestFiltersRef = useRef(filterParams);
   latestFiltersRef.current = filterParams;
+  /** @type {React.MutableRefObject<HTMLInputElement | null>} */
   const fileInputRef = useRef(null);
 
   const [sidebarFilter, setSidebarFilter] = useState('all');
@@ -82,6 +89,7 @@ const DashboardPage = () => {
   };
 
   useEffect(() => {
+    setActionError('');
     fetchNotes(filterParams).catch(() => {});
   }, [filterParams, fetchNotes]);
 
@@ -231,9 +239,23 @@ const DashboardPage = () => {
         </div>
       </div>
 
-      {(error || actionError) && (
-        <div role="alert" className="mb-6 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
-          {actionError || error}
+      {error && (
+        <div role="alert" className="mb-4 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
+          {error}
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="mb-6 flex items-center justify-between gap-3 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+            className="text-xs font-medium underline hover:no-underline shrink-0"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
