@@ -50,12 +50,12 @@ const SELECT_COLUMNS =
  */
 
 /**
- * Escape SQL LIKE wildcard and escape characters (\, %, _).
+ * Escape SQL LIKE wildcard and escape characters (!, %, _).
  * @param {string} value
  * @returns {string}
  */
 function escapeLikePattern(value) {
-  return value.replace(/[\\%_]/g, '\\$&');
+  return value.replace(/[!%_]/g, '!$&');
 }
 
 /**
@@ -70,7 +70,7 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
   const params = [userId];
 
   if (search && search.trim()) {
-    whereSql += ' AND (title LIKE ? OR content_text LIKE ?)';
+    whereSql += " AND (title LIKE ? ESCAPE '!' OR content_text LIKE ? ESCAPE '!')";
     const searchPattern = `%${escapeLikePattern(search.trim())}%`;
     params.push(searchPattern, searchPattern);
   }
@@ -89,7 +89,7 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
   }
 
   if (tag?.trim()) {
-    whereSql += ' AND tags LIKE ?';
+    whereSql += " AND tags LIKE ? ESCAPE '!'";
     params.push(`%${escapeLikePattern(tag.trim())}%`);
   }
 

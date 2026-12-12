@@ -34,16 +34,13 @@ export const useNotes = () => {
     }
   }, []);
 
+  const clearError = useCallback(() => setError(null), []);
+
   const createNote = async (data) => {
     setLoading(true);
-    setError(null);
     try {
       const response = await notesService.createNote(data);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to create note';
-      setError(msg);
-      throw err;
     } finally {
       setLoading(false);
     }
@@ -51,14 +48,9 @@ export const useNotes = () => {
 
   const updateNote = async (id, data) => {
     setLoading(true);
-    setError(null);
     try {
       const response = await notesService.updateNote(id, data);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to update note';
-      setError(msg);
-      throw err;
     } finally {
       setLoading(false);
     }
@@ -66,13 +58,8 @@ export const useNotes = () => {
 
   const deleteNote = async (id) => {
     setLoading(true);
-    setError(null);
     try {
       await notesService.deleteNote(id);
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to delete note';
-      setError(msg);
-      throw err;
     } finally {
       setLoading(false);
     }
@@ -88,14 +75,9 @@ export const useNotes = () => {
 
   const importNoteFile = async (payload) => {
     setLoading(true);
-    setError(null);
     try {
       const response = await notesService.importNote(payload);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to import note';
-      setError(msg);
-      throw err;
     } finally {
       setLoading(false);
     }
@@ -107,6 +89,7 @@ export const useNotes = () => {
     pagination,
     loading,
     error,
+    clearError,
     fetchNotes,
     createNote,
     updateNote,

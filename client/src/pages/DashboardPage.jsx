@@ -21,6 +21,7 @@ const DashboardPage = () => {
     pagination = { page: 1, limit: PAGE_LIMIT, total: 0, totalPages: 1 },
     loading,
     error,
+    clearError,
     fetchNotes,
     createNote,
     deleteNote,
@@ -161,7 +162,7 @@ const DashboardPage = () => {
       setNoteToDelete(null);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.message || 'Could not delete note');
+      setActionError(err.response?.data?.message || err.message || 'Could not delete note');
     } finally {
       setIsDeleting(false);
     }
@@ -173,7 +174,7 @@ const DashboardPage = () => {
       await togglePin(id, currentPin);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.message || 'Could not update pin status');
+      setActionError(err.response?.data?.message || err.message || 'Could not update pin status');
     }
   };
 
@@ -184,7 +185,7 @@ const DashboardPage = () => {
       await toggleFavorite(id, currentFav);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.message || 'Could not update favorite status');
+      setActionError(err.response?.data?.message || err.message || 'Could not update favorite status');
     }
   };
 
@@ -240,8 +241,16 @@ const DashboardPage = () => {
       </div>
 
       {error && (
-        <div role="alert" className="mb-4 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
-          {error}
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Dismiss fetch error"
+            className="text-xs font-medium underline hover:no-underline shrink-0"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 

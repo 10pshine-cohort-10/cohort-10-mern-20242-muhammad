@@ -124,8 +124,13 @@ cmd /c "mysql -u root -p < database\schema.sql"
 # 1. Coverage reports generate karna (Zaroori step scan se pehle)
 cd server ; npm run coverage ; cd ../client ; npm run test:coverage ; cd ..
 
-# 2. SonarQube Scanner Run Karna (Apne SonarQube server aur token ke sath)
-sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
+# 2. SonarQube Scanner Run Karna (Apne SonarQube server aur environment/local token ke sath)
+sonar-scanner `
+  -Dsonar.projectKey=notes-management-app `
+  -Dsonar.sources=server/src,client/src `
+  -Dsonar.javascript.lcov.reportPaths=server/coverage/lcov.info,client/coverage/lcov.info `
+  -Dsonar.host.url=http://localhost:9000 `
+  -Dsonar.token=$env:SONAR_TOKEN
 ```
 
 ---
@@ -415,7 +420,7 @@ In 10 sawalaat ke jawabaat agar aap achi tarah samajh lein toh presentation mein
 > **Answer:**  
 > 1. Root se dependencies install: `npm run install:all`  
 > 2. Environment setup: `server/.env.example` ko `server/.env` mein copy karein aur `JWT_SECRET` (startup ke liye mandatory) aur MySQL credentials (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) set karein.  
-> 3. Database initialize: `Get-Content database/schema.sql | mysql -u root -p`  
+> 3. Database initialize: `Get-Content database/schema.sql | mysql -u root -p` *(Note: `database/schema.sql` `notes_app` database ko target karta hai — `server/.env` mein `DB_NAME=notes_app` rakhein, ya agar custom database name use karna ho to `database/schema.sql` ke `CREATE DATABASE` aur `USE` statements ko bhi usi custom name ke mutabiq update karein.)*  
 > 4. Backend run: `npm run dev:server` (Port 5000)  
 > 5. Frontend run: `npm run dev:client` (Port 5173)  
 > 6. Tests run: `npm run test:all` (aur integration tests ke liye `server/` mein `npm run test:integration`)
