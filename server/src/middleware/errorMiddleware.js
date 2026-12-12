@@ -21,8 +21,11 @@ const logger = require('../config/logger');
  */
 // eslint-disable-next-line no-unused-vars
 function errorMiddleware(err, req, res, next) {
-  // Operational / known errors (including client validation errors with statusCode < 500)
-  if (err.isOperational || (typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500)) {
+  // Operational / known client errors (4xx)
+  if (
+    err.isOperational ||
+    (typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500)
+  ) {
     const statusCode = err.statusCode || 400;
     const code = err.code || 'VALIDATION_ERROR';
     logger.warn({ code, statusCode }, err.message);
@@ -53,8 +56,18 @@ function errorMiddleware(err, req, res, next) {
     });
   }
 
-  // Catch-all for unexpected / non-operational errors (never leak stack trace in response)
-  logger.error(err);
+  // Catch-all for unexpected / non-operational errors (exclude raw request body; never leak stack in response)
+  const isParserError = err && /** @type {{ type?: string }} */ (err).type === 'entity.parse.failed';
+  logger.error(
+    {
+      statusCode: typeof err.statusCode === 'number' ? err.statusCode : 500,
+      name: err.name || 'Error',
+      code: err.code || 'SERVER_ERROR',
+      message: isParserError ? 'Malformed request payload' : err.message,
+      stack: err.stack,
+    },
+    'Unexpected server error'
+  );
   return res.status(500).json({
     success: false,
     message: 'Internal Server Error',

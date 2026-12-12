@@ -1,7 +1,13 @@
 'use strict';
 
+const path = require('path');
+const PDFDocument = require('pdfkit');
 const notesModel = require('../models/notesModel');
-const { sanitizePlainText, sanitizeRichContent } = require('../utils/sanitize');
+const { sanitizePlainText, sanitizeRichContent, decodeHtmlEntities } = require('../utils/sanitize');
+const AppError = require('../utils/AppError');
+
+const FONT_REGULAR_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
+const FONT_BOLD_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -12,8 +18,8 @@ const MAX_LIMIT = 100;
  * @property {string} [content]
  * @property {string} [category]
  * @property {string|string[]} [tags]
- * @property {number|boolean} [is_pinned]
- * @property {number|boolean} [is_favorite]
+ * @property {number|boolean|string} [is_pinned]
+ * @property {number|boolean|string} [is_favorite]
  */
 
 /**
@@ -42,11 +48,7 @@ const MAX_LIMIT = 100;
  */
 function assertOwnership(note, userId) {
   if (!note || note.user_id !== userId) {
-    const error = new Error('Note not found');
-    /** @type {any} */ (error).statusCode = 404;
-    /** @type {any} */ (error).code = 'NOTE_NOT_FOUND';
-    /** @type {any} */ (error).isOperational = true;
-    throw error;
+    throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
   }
 }
 
@@ -76,6 +78,17 @@ function toFlag(value) {
 }
 
 /**
+ * @typedef {Object} CreateNoteInput
+ * @property {number} user_id
+ * @property {string} title
+ * @property {string} content
+ * @property {string} [category]
+ * @property {string} [tags]
+ * @property {number} is_pinned
+ * @property {number} [is_favorite]
+ */
+
+/**
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
@@ -85,15 +98,11 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
   try {
     const cleanTitle = sanitizePlainText(title);
     if (!cleanTitle) {
-      const error = new Error('Title is required and must contain readable text');
-      /** @type {any} */ (error).statusCode = 400;
-      /** @type {any} */ (error).code = 'VALIDATION_ERROR';
-      /** @type {any} */ (error).isOperational = true;
-      throw error;
+      throw new AppError('Title is required and must contain readable text', 400, 'VALIDATION_ERROR');
     }
     const cleanContent = sanitizeRichContent(content || '');
 
-    /** @type {any} */
+    /** @type {CreateNoteInput} */
     const createPayload = {
       user_id: userId,
       title: cleanTitle,
@@ -171,7 +180,7 @@ async function getNotesByUser(userId, filters = {}) {
 }
 
 /**
- * Paginates an in-memory note list (kept for backwards compatibility).
+ * Paginates an in-memory note list.
  * @param {Array<object>} notes
  * @param {string|number} [page=1]
  * @param {string|number} [limit=DEFAULT_LIMIT]
@@ -234,11 +243,7 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     if (title !== undefined) {
       const cleanTitle = sanitizePlainText(title);
       if (!cleanTitle) {
-        const error = new Error('Title cannot be empty');
-        /** @type {any} */ (error).statusCode = 400;
-        /** @type {any} */ (error).code = 'VALIDATION_ERROR';
-        /** @type {any} */ (error).isOperational = true;
-        throw error;
+        throw new AppError('Title cannot be empty', 400, 'VALIDATION_ERROR');
       }
       fields.title = cleanTitle;
     }
@@ -285,6 +290,155 @@ async function deleteNote(noteId, userId) {
   }
 }
 
+/**
+ * Escape raw HTML special characters so imported text remains literal and non-executable.
+ * @param {string} str
+ * @returns {string}
+ */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Build a Unicode-capable multi-page PDF buffer with automatic line wrapping.
+ * @param {string} title
+ * @param {string} bodyText
+ * @returns {Promise<Buffer>}
+ */
+function buildPdfBuffer(title, bodyText) {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ margin: 50, size: 'LETTER' });
+      /** @type {Buffer[]} */
+      const chunks = [];
+      doc.on(
+        'data',
+        /** @param {Buffer} chunk */
+        (chunk) => chunks.push(chunk)
+      );
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      doc.registerFont('DejaVu', path.resolve(FONT_REGULAR_PATH));
+      doc.registerFont('DejaVu-Bold', path.resolve(FONT_BOLD_PATH));
+
+      doc.font('DejaVu-Bold').fontSize(16).text(String(title || ''), {
+        align: 'left',
+      });
+      doc.moveDown(0.75);
+      doc.font('DejaVu').fontSize(11).text(String(bodyText || ''), {
+        align: 'left',
+        lineGap: 4,
+      });
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+/**
+ * Convert stored note HTML to plain text for export, preserving line/paragraph breaks
+ * and preformatted whitespace, and stripping tags before decoding entities.
+ * @param {string} html
+ * @returns {string}
+ */
+function htmlToExportText(html) {
+  if (!html) return '';
+  const withBreaks = String(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote|pre)>/gi, '\n');
+  const stripped = withBreaks.replace(/<[^>]*>/g, '');
+  return decodeHtmlEntities(stripped).replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Export an owned note as txt, md, or pdf buffer.
+ * @param {number|string} noteId
+ * @param {number} userId
+ * @param {string} [format='txt']
+ * @returns {Promise<{ buffer: Buffer, contentType: string, filename: string }>}
+ */
+async function exportNote(noteId, userId, format = 'txt') {
+  try {
+    const note = await getNoteById(noteId, userId);
+    const normalizedFormat = String(format || 'txt').toLowerCase();
+    const safeBaseName =
+      note.title
+        .trim()
+        .replace(/[^\w\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .toLowerCase() || `note-${note.id}`;
+    const plainBody = note.content ? htmlToExportText(note.content) : (note.content_text || '');
+
+    if (normalizedFormat === 'pdf') {
+      const pdfBuffer = await buildPdfBuffer(note.title, plainBody);
+      return {
+        buffer: pdfBuffer,
+        contentType: 'application/pdf',
+        filename: `${safeBaseName}.pdf`,
+      };
+    }
+
+    if (normalizedFormat === 'md') {
+      const mdContent = `# ${note.title}\n\n${plainBody}\n`;
+      return {
+        buffer: Buffer.from(mdContent, 'utf8'),
+        contentType: 'text/markdown;charset=utf-8',
+        filename: `${safeBaseName}.md`,
+      };
+    }
+
+    const txtContent = `${note.title}\n${'='.repeat(note.title.length)}\n\n${plainBody}\n`;
+    return {
+      buffer: Buffer.from(txtContent, 'utf8'),
+      contentType: 'text/plain;charset=utf-8',
+      filename: `${safeBaseName}.txt`,
+    };
+  } catch (err) {
+    throw err;
+  }
+}
+
+/**
+ * Import a note from uploaded text/markdown filename and content.
+ * @param {number} userId
+ * @param {{ filename?: string, content?: string }} payload
+ * @returns {Promise<import('../models/notesModel').NoteRow>}
+ */
+async function importNote(userId, { filename, content }) {
+  try {
+    if (typeof content !== 'string' || !content.trim()) {
+      throw new AppError('Imported file content cannot be empty', 400, 'VALIDATION_ERROR');
+    }
+    const baseName = typeof filename === 'string' && filename.trim()
+      ? filename.trim().replace(/\.[^.]+$/, '')
+      : 'Imported Note';
+    const cleanBaseTitle = sanitizePlainText(baseName);
+    if (cleanBaseTitle.length > 255) {
+      throw new AppError('Title must not exceed 255 characters', 400, 'VALIDATION_ERROR');
+    }
+    const titleToSave = cleanBaseTitle ? baseName : 'Imported Note';
+    const escapedLines = content
+      .split(/\r?\n/)
+      .map((line) => `<p>${escapeHtml(line)}</p>`)
+      .join('');
+    return await createNote(userId, {
+      title: titleToSave,
+      content: escapedLines,
+      category: 'General',
+    });
+  } catch (err) {
+    throw err;
+  }
+}
+
 module.exports = {
   createNote,
   getNotesByUser,
@@ -293,4 +447,6 @@ module.exports = {
   getNoteById,
   updateNote,
   deleteNote,
+  exportNote,
+  importNote,
 };

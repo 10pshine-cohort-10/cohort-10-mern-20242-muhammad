@@ -50,6 +50,15 @@ const SELECT_COLUMNS =
  */
 
 /**
+ * Escape SQL LIKE wildcard and escape characters (!, %, _).
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeLikePattern(value) {
+  return value.replace(/[!%_]/g, '!$&');
+}
+
+/**
  * Build shared WHERE clause and bind parameters for note queries.
  * @param {number} userId
  * @param {NoteFilterOptions} [options={}]
@@ -61,8 +70,8 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
   const params = [userId];
 
   if (search && search.trim()) {
-    whereSql += ' AND (title LIKE ? OR content_text LIKE ?)';
-    const searchPattern = `%${search.trim()}%`;
+    whereSql += " AND (title LIKE ? ESCAPE '!' OR content_text LIKE ? ESCAPE '!')";
+    const searchPattern = `%${escapeLikePattern(search.trim())}%`;
     params.push(searchPattern, searchPattern);
   }
 
@@ -80,15 +89,15 @@ function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = 
   }
 
   if (tag?.trim()) {
-    whereSql += ' AND tags LIKE ?';
-    params.push(`%${tag.trim()}%`);
+    whereSql += " AND tags LIKE ? ESCAPE '!'";
+    params.push(`%${escapeLikePattern(tag.trim())}%`);
   }
 
   return { whereSql, params };
 }
 
 /**
- * Build ORDER BY clause from sort option.
+ * Build ORDER BY clause with deterministic id tie-breaker.
  * @param {string} [sort]
  * @returns {string}
  */
@@ -110,7 +119,6 @@ function buildOrderBy(sort) {
 
 /**
  * Create a new note and return the full note row atomically within a transaction.
- * Rolls back the insert if the readback fails.
  * @param {{ user_id: number, title: string, content?: string, content_text?: string, category?: string, tags?: string, is_pinned?: number, is_favorite?: number }} data
  * @returns {Promise<NoteRow>}
  */
@@ -144,7 +152,7 @@ async function create({
           );
           const noteRows = /** @type {NoteRow[]} */ (rows);
           if (!noteRows[0]) {
-            throw new AppError('Failed to retrieve created note', 500, 'SERVER_ERROR', false);
+            throw new AppError('Failed to retrieve created note', 500, 'SERVER_ERROR');
           }
           return noteRows[0];
         } catch (err) {
@@ -219,7 +227,6 @@ async function findById(id, userId) {
 
 /**
  * Update a note dynamically by provided fields within a transaction.
- * Throws 404 NOTE_NOT_FOUND if the note was concurrently deleted.
  * @param {number|string} id
  * @param {number} userId
  * @param {Record<string, unknown>} fields
@@ -304,6 +311,60 @@ async function deleteById(id, userId) {
   }
 }
 
+/**
+ * Ensure existing notes tables have category, tags, and is_favorite columns
+ * before notes routes handle requests. Leaves current-schema tables unchanged.
+ * @returns {Promise<void>}
+ */
+async function ensureNotesSchemaColumns() {
+  try {
+    const [rows] = await query(
+      `SELECT COLUMN_NAME
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'notes'
+         AND COLUMN_NAME IN ('category', 'tags', 'is_favorite')`,
+      []
+    );
+    const existing = new Set(
+      /** @type {Array<{ COLUMN_NAME: string }>} */(rows).map((r) => r.COLUMN_NAME)
+    );
+
+    /** @type {Array<{ name: string, ddl: string }>} */
+    const requiredColumns = [
+      {
+        name: 'category',
+        ddl: "ALTER TABLE notes ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General'",
+      },
+      {
+        name: 'tags',
+        ddl: "ALTER TABLE notes ADD COLUMN tags VARCHAR(255) NOT NULL DEFAULT ''",
+      },
+      {
+        name: 'is_favorite',
+        ddl: 'ALTER TABLE notes ADD COLUMN is_favorite TINYINT(1) NOT NULL DEFAULT 0',
+      },
+    ];
+
+    for (const col of requiredColumns) {
+      if (!existing.has(col.name)) {
+        try {
+          await query(col.ddl, []);
+        } catch (err) {
+          /** @type {{ code?: string }} */
+          const dbErr = err && typeof err === 'object' ? err : {};
+          // Ignore duplicate-column error (e.g. concurrent startup race) and continue
+          if (dbErr.code !== 'ER_DUP_FIELDNAME') {
+            throw err;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    throw err;
+  }
+}
+
 module.exports = {
   create,
   countByUser,
@@ -312,4 +373,5 @@ module.exports = {
   update,
   deleteById,
   stripHtml,
+  ensureNotesSchemaColumns,
 };
