@@ -7,7 +7,20 @@ const userModel = require('../../src/models/userModel');
 const authService = require('../../src/services/authService');
 const AppError = require('../../src/utils/AppError');
 
+/**
+ * @typedef {Object} MockAuthResponse
+ * @property {import('sinon').SinonStub} status
+ * @property {import('sinon').SinonStub} json
+ * @property {import('sinon').SinonStub} cookie
+ * @property {import('sinon').SinonStub} clearCookie
+ */
+
+/**
+ * Create a mock Express response object for authController unit tests.
+ * @returns {MockAuthResponse}
+ */
 function makeRes() {
+  /** @type {any} */
   const res = {};
   res.status = sinon.stub().returns(res);
   res.json = sinon.stub().returns(res);

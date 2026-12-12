@@ -4,14 +4,21 @@ import { BrowserRouter } from 'react-router-dom';
 import DashboardPage from '../../src/pages/DashboardPage';
 import * as useNotesHook from '../../src/hooks/useNotes';
 
+/** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
+
 jest.mock('../../src/hooks/useNotes');
-jest.mock('../../src/components/notes/NoteEditor', () => ({ content, onChange }) => (
-  <textarea
-    data-testid="mock-editor"
-    value={content}
-    onChange={(e) => onChange(e.target.value)}
-  />
-));
+jest.mock(
+  '../../src/components/notes/NoteEditor',
+  () =>
+    /** @param {{ content?: string, onChange: (value: string) => void }} props */
+    ({ content, onChange }) => (
+      <textarea
+        data-testid="mock-editor"
+        value={content}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    )
+);
 
 describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => {
   const mockFetchNotes = jest.fn().mockResolvedValue([]);
@@ -19,6 +26,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
   const mockDeleteNote = jest.fn();
   const mockTogglePin = jest.fn();
 
+  /** @type {NoteItem[]} */
   const sampleNotes = [
     {
       id: 1,
@@ -42,8 +50,12 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
     jest.clearAllMocks();
   });
 
+  /**
+   * @param {Partial<ReturnType<typeof useNotesHook.useNotes>>} [overrides={}]
+   * @returns {void}
+   */
   const setupHook = (overrides = {}) => {
-    jest.spyOn(useNotesHook, 'useNotes').mockReturnValue({
+    jest.spyOn(useNotesHook, 'useNotes').mockReturnValue(/** @type {any} */ ({
       notes: [],
       loading: false,
       error: null,
@@ -52,7 +64,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
       deleteNote: mockDeleteNote,
       togglePin: mockTogglePin,
       ...overrides
-    });
+    }));
   };
 
   it('renders dashboard with empty state when there are no notes', () => {

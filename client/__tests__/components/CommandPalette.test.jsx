@@ -5,6 +5,18 @@ import CommandPalette from '../../src/components/common/CommandPalette';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 
+/**
+ * @typedef {Object} RenderPaletteProps
+ * @property {boolean} [isOpen]
+ * @property {() => void} [onClose]
+ * @property {Array<import('../../src/services/notesService').NoteItem>} [notes]
+ * @property {() => void} [onNewNote]
+ */
+
+/**
+ * @param {RenderPaletteProps} [props={}]
+ * @returns {ReturnType<typeof render>}
+ */
 const renderPalette = (props = {}) => {
   return render(
     <BrowserRouter>

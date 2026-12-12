@@ -6,7 +6,18 @@ const notesController = require('../../src/controllers/notesController');
 const notesService = require('../../src/services/notesService');
 const AppError = require('../../src/utils/AppError');
 
+/**
+ * @typedef {Object} MockResponse
+ * @property {import('sinon').SinonStub} status
+ * @property {import('sinon').SinonStub} json
+ */
+
+/**
+ * Create a mock Express response object with Sinon stubs.
+ * @returns {MockResponse}
+ */
 function makeRes() {
+  /** @type {any} */
   const res = {};
   res.status = sinon.stub().returns(res);
   res.json = sinon.stub().returns(res);
@@ -44,9 +55,10 @@ describe('notesController (Unit Tests)', () => {
     const next = sinon.spy();
 
     const notesList = [{ id: 1, user_id: 10, title: 'Plan' }];
-    sinon.stub(notesService, 'getNotesByUser').resolves(notesList);
+    const pagination = { page: 1, limit: 50, total: 1, totalPages: 1 };
+    sinon.stub(notesService, 'getPaginatedNotesByUser').resolves({ items: notesList, pagination });
 
-    await notesController.getAllNotes(req, res, next);
+    await notesController.getAllNotes(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
     expect(res.json.firstCall.args[0].success).to.equal(true);
     expect(res.json.firstCall.args[0].data.notes).to.deep.equal(notesList);
