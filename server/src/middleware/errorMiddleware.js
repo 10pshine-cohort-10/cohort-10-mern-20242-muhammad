@@ -3,17 +3,36 @@
 const logger = require('../config/logger');
 
 /**
+ * @typedef {Error & {
+ *   statusCode?: number,
+ *   code?: string,
+ *   isOperational?: boolean,
+ *   name?: string
+ * }} AppErrorShape
+ */
+
+/**
  * Global Express error handler (4-argument middleware).
+ * @param {AppErrorShape} err
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {import('express').Response}
  */
 // eslint-disable-next-line no-unused-vars
 function errorMiddleware(err, req, res, next) {
-  // Operational / known errors
-  if (err.isOperational) {
-    logger.warn({ code: err.code, statusCode: err.statusCode }, err.message);
-    return res.status(err.statusCode).json({
+  // Operational / known client errors (4xx)
+  if (
+    err.isOperational ||
+    (typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500)
+  ) {
+    const statusCode = err.statusCode || 400;
+    const code = err.code || 'VALIDATION_ERROR';
+    logger.warn({ code, statusCode }, err.message);
+    return res.status(statusCode).json({
       success: false,
       message: err.message,
-      code: err.code,
+      code,
     });
   }
 
@@ -37,8 +56,18 @@ function errorMiddleware(err, req, res, next) {
     });
   }
 
-  // Catch-all for unexpected / non-operational errors (never leak stack trace in response)
-  logger.error(err);
+  // Catch-all for unexpected / non-operational errors (exclude raw request body; never leak stack in response)
+  const isParserError = err && /** @type {{ type?: string }} */ (err).type === 'entity.parse.failed';
+  logger.error(
+    {
+      statusCode: typeof err.statusCode === 'number' ? err.statusCode : 500,
+      name: err.name || 'Error',
+      code: err.code || 'SERVER_ERROR',
+      message: isParserError ? 'Malformed request payload' : err.message,
+      stack: err.stack,
+    },
+    'Unexpected server error'
+  );
   return res.status(500).json({
     success: false,
     message: 'Internal Server Error',
