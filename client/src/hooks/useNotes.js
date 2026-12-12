@@ -1,6 +1,33 @@
 import { useState, useCallback, useRef } from 'react';
 import * as notesService from '../services/notesService';
 
+/**
+ * @typedef {import('../services/notesService').NoteItem} NoteItem
+ * @typedef {import('../services/notesService').PaginationMeta} PaginationMeta
+ * @typedef {import('../services/notesService').NoteListParams} NoteListParams
+ * @typedef {import('../services/notesService').CreateNoteRequest} CreateNoteRequest
+ * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
+ * @typedef {import('../services/notesService').ImportNoteRequest} ImportNoteRequest
+ */
+
+/**
+ * Custom hook for fetching and mutating notes.
+ * @returns {{
+ *   notes: NoteItem[],
+ *   setNotes: React.Dispatch<React.SetStateAction<NoteItem[]>>,
+ *   pagination: PaginationMeta,
+ *   loading: boolean,
+ *   error: string | null,
+ *   clearError: () => void,
+ *   fetchNotes: (params?: NoteListParams) => Promise<NoteItem[]>,
+ *   createNote: (data: CreateNoteRequest) => Promise<NoteItem | undefined>,
+ *   updateNote: (id: number | string, data: UpdateNoteRequest) => Promise<NoteItem | undefined>,
+ *   deleteNote: (id: number | string) => Promise<void>,
+ *   togglePin: (id: number | string, currentPinStatus: boolean | number) => Promise<NoteItem | undefined>,
+ *   toggleFavorite: (id: number | string, currentFavoriteStatus: boolean | number) => Promise<NoteItem | undefined>,
+ *   importNoteFile: (payload: ImportNoteRequest) => Promise<NoteItem | undefined>,
+ * }}
+ */
 export const useNotes = () => {
   const [notes, setNotes] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
@@ -34,6 +61,7 @@ export const useNotes = () => {
     }
   }, []);
 
+  /** @type {() => void} */
   const clearError = useCallback(() => setError(null), []);
 
   const createNote = async (data) => {

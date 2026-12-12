@@ -126,11 +126,11 @@ cd server ; npm run coverage ; cd ../client ; npm run test:coverage ; cd ..
 
 # 2. SonarQube Scanner Run Karna (Apne SonarQube server aur environment/local token ke sath)
 sonar-scanner `
-  -Dsonar.projectKey=notes-management-app `
-  -Dsonar.sources=server/src,client/src `
-  -Dsonar.javascript.lcov.reportPaths=server/coverage/lcov.info,client/coverage/lcov.info `
-  -Dsonar.host.url=http://localhost:9000 `
-  -Dsonar.token=$env:SONAR_TOKEN
+  "-Dsonar.projectKey=notes-management-app" `
+  "-Dsonar.sources=server/src,client/src" `
+  "-Dsonar.javascript.lcov.reportPaths=server/coverage/lcov.info,client/coverage/lcov.info" `
+  "-Dsonar.host.url=http://localhost:9000" `
+  "-Dsonar.token=$env:SONAR_TOKEN"
 ```
 
 ---
