@@ -94,6 +94,9 @@ const NoteDetailPage = () => {
       const updated = response?.data?.data?.note;
       if (updated) {
         setUpdatedAt(updated.updated_at);
+        if (updated.category !== undefined) {
+          setCategory(updated.category);
+        }
       }
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);

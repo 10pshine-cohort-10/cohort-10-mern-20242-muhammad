@@ -4,6 +4,24 @@ import { Link } from 'react-router-dom';
 import { Pin, Star, Trash2 } from 'lucide-react';
 import { formatDate, truncateText } from '../../utils/helpers';
 
+/**
+ * @typedef {import('../../services/notesService').NoteItem} NoteItem
+ */
+
+/**
+ * @typedef {Object} NoteCardProps
+ * @property {NoteItem} note
+ * @property {(id: number | string) => void} [onDelete]
+ * @property {(id: number | string, isPinned: boolean) => void} [onPin]
+ * @property {(id: number | string, isFavorite: boolean) => void} [onFavorite]
+ * @property {React.MouseEventHandler<HTMLElement>} [onClick]
+ */
+
+/**
+ * Note summary card with pin, favorite, delete, and navigation actions.
+ * @param {NoteCardProps} props
+ * @returns {JSX.Element}
+ */
 const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
   const isPinned = Boolean(note.is_pinned);
   const isFavorite = Boolean(note.is_favorite);

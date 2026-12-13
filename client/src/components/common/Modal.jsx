@@ -62,7 +62,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
         const first = /** @type {HTMLElement} */ (focusables[0]);
         const last = /** @type {HTMLElement} */ (focusables[focusables.length - 1]);
 
-        if (e.shiftKey && document.activeElement === first) {
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogNode)) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && document.activeElement === last) {

@@ -8,18 +8,29 @@ import InkwellLogo from './InkwellLogo';
 import ThemeToggle from './ThemeToggle';
 import Button from './Button';
 
+/**
+ * @typedef {Object} NavbarProps
+ * @property {() => void} [onOpenCommandPalette]
+ */
+
+/**
+ * Top navigation bar with command palette trigger, theme toggle, and user menu.
+ * @param {NavbarProps} props
+ * @returns {JSX.Element}
+ */
 const Navbar = ({ onOpenCommandPalette }) => {
   const { user, setUser, isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  const dropdownRef = useRef(null);
+  const dropdownRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
+    /** @param {MouseEvent} event */
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (dropdownRef.current && !dropdownRef.current.contains(/** @type {Node | null} */ (event.target))) {
         setProfileDropdownOpen(false);
       }
     };
@@ -35,7 +46,7 @@ const Navbar = ({ onOpenCommandPalette }) => {
       setUser(null);
       navigate('/login');
     } catch {
-      setLogoutError('Sign out failed. Your session is still active.');
+      setLogoutError('Sign out could not be confirmed. Please retry or refresh to verify your session.');
     }
   };
 

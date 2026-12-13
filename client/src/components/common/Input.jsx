@@ -2,6 +2,22 @@ import React, { useState, useId } from 'react';
 import PropTypes from 'prop-types';
 import { Eye, EyeOff } from 'lucide-react';
 
+/**
+ * @typedef {React.InputHTMLAttributes<HTMLInputElement> & {
+ *   label?: string,
+ *   error?: string,
+ *   hint?: string,
+ *   className?: string,
+ *   id?: string,
+ *   showPasswordToggle?: boolean,
+ * }} InputProps
+ */
+
+/**
+ * Reusable accessible form input with optional label, hint, error, and password toggle.
+ * @param {InputProps} props
+ * @returns {JSX.Element}
+ */
 const Input = ({
   label,
   type = 'text',

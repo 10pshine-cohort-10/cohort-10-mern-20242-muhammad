@@ -14,14 +14,16 @@ const AppError = require('../../src/utils/AppError');
 
 /**
  * Create a mock Express response object with Sinon stubs.
- * @returns {MockResponse}
+ * @returns {import('express').Response & MockResponse}
  */
 function makeRes() {
-  /** @type {any} */
-  const res = {};
-  res.status = sinon.stub().returns(res);
-  res.json = sinon.stub().returns(res);
-  return res;
+  const status = sinon.stub();
+  const json = sinon.stub();
+  /** @type {MockResponse} */
+  const res = { status, json };
+  status.returns(res);
+  json.returns(res);
+  return /** @type {import('express').Response & MockResponse} */ (/** @type {unknown} */ (res));
 }
 
 describe('notesController (Unit Tests)', () => {
@@ -47,10 +49,13 @@ describe('notesController (Unit Tests)', () => {
   });
 
   it('getAllNotes should return 200 with user notes list', async () => {
-    const req = {
-      user: { userId: 10 },
-      query: { search: 'plan', pinned: 'true', sort: 'newest' },
-    };
+    /** @type {import('../../src/controllers/notesController').AuthenticatedNoteRequest} */
+    const req = /** @type {import('../../src/controllers/notesController').AuthenticatedNoteRequest} */ (
+      /** @type {unknown} */ ({
+        user: { userId: 10, email: 'user10@example.com' },
+        query: { search: 'plan', pinned: 'true', sort: 'newest' },
+      })
+    );
     const res = makeRes();
     const next = sinon.spy();
 
@@ -58,7 +63,7 @@ describe('notesController (Unit Tests)', () => {
     const pagination = { page: 1, limit: 50, total: 1, totalPages: 1 };
     sinon.stub(notesService, 'getPaginatedNotesByUser').resolves({ items: notesList, pagination });
 
-    await notesController.getAllNotes(/** @type {any} */ (req), /** @type {any} */ (res), next);
+    await notesController.getAllNotes(req, res, next);
 
     expect(res.json.firstCall.args[0].success).to.equal(true);
     expect(res.json.firstCall.args[0].data.notes).to.deep.equal(notesList);

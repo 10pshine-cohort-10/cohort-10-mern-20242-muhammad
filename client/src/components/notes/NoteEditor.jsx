@@ -18,6 +18,18 @@ import {
 } from 'lucide-react';
 import { sanitizeLinkUrl } from '../../utils/helpers';
 
+/**
+ * @typedef {Object} ToolbarButtonProps
+ * @property {React.MouseEventHandler<HTMLButtonElement>} [onClick]
+ * @property {boolean} [isActive]
+ * @property {React.ReactNode} [children]
+ * @property {string} [title]
+ */
+
+/**
+ * @param {ToolbarButtonProps} props
+ * @returns {JSX.Element}
+ */
 const ToolbarButton = ({ onClick, isActive, children, title }) => (
   <button
     type="button"
@@ -40,6 +52,18 @@ ToolbarButton.propTypes = {
   title: PropTypes.string,
 };
 
+/**
+ * @typedef {Object} NoteEditorProps
+ * @property {string} [content]
+ * @property {(html: string) => void} [onChange]
+ * @property {string} [placeholder]
+ */
+
+/**
+ * Rich-text TipTap editor with sanitized HTML input and link validation.
+ * @param {NoteEditorProps} props
+ * @returns {JSX.Element}
+ */
 const NoteEditor = ({ content = '', onChange, placeholder = 'Start typing your note...' }) => {
   const [linkError, setLinkError] = useState('');
   const sanitizedContent = DOMPurify.sanitize(content || '');

@@ -4,7 +4,7 @@
   "description": "Notes Management Application Backend",
   "main": "server.js",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "start": "node server.js",

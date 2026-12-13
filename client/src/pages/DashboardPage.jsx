@@ -67,6 +67,7 @@ const DashboardPage = () => {
     }
   }, [searchParams, setSearchParams]);
 
+  /** @param {import('../components/notes/SearchBar').SearchFilterPayload} params */
   const handleFilterChange = useCallback((params) => {
     setFilterParams({ ...params, page: 1, limit: PAGE_LIMIT });
     if (params.favorite === 'true') {
@@ -78,6 +79,7 @@ const DashboardPage = () => {
     }
   }, []);
 
+  /** @param {import('../components/notes/SearchBar').SearchFilterOption} type */
   const handleSidebarFilter = (type) => {
     setSidebarFilter(type);
     setFilterParams((prev) => ({
@@ -133,6 +135,7 @@ const DashboardPage = () => {
     }
   };
 
+  /** @param {React.ChangeEvent<HTMLInputElement>} e */
   const handleFileImport = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !importNoteFile) return;
@@ -149,6 +152,7 @@ const DashboardPage = () => {
     }
   };
 
+  /** @param {number | string} id */
   const handleDeleteRequest = (id) => {
     setNoteToDelete(id);
   };
@@ -168,6 +172,10 @@ const DashboardPage = () => {
     }
   };
 
+  /**
+   * @param {number | string} id
+   * @param {boolean} currentPin
+   */
   const handlePin = async (id, currentPin) => {
     setActionError('');
     try {
@@ -178,6 +186,10 @@ const DashboardPage = () => {
     }
   };
 
+  /**
+   * @param {number | string} id
+   * @param {boolean} currentFav
+   */
   const handleFavorite = async (id, currentFav) => {
     if (!toggleFavorite) return;
     setActionError('');
@@ -189,6 +201,7 @@ const DashboardPage = () => {
     }
   };
 
+  /** @param {number} nextPage */
   const handlePageChange = (nextPage) => {
     setFilterParams((prev) => ({ ...prev, page: nextPage, limit: PAGE_LIMIT }));
   };

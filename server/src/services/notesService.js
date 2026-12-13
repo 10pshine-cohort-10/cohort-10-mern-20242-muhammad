@@ -351,11 +351,33 @@ function buildPdfBuffer(title, bodyText) {
  */
 function htmlToExportText(html) {
   if (!html) return '';
-  const withBreaks = String(html)
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(?:p|div|h[1-6]|li|blockquote|pre)>/gi, '\n');
-  const stripped = withBreaks.replace(/<[^>]*>/g, '');
-  return decodeHtmlEntities(stripped).replace(/\n{3,}/g, '\n\n').trim();
+  const parts = String(html).split(/(<pre\b[^>]*>[\s\S]*?<\/pre>)/gi).filter(Boolean);
+  const segments = parts.map((part) => {
+    const isPre = /^<pre\b[^>]*>[\s\S]*<\/pre>$/i.test(part);
+    if (isPre) {
+      const preText = decodeHtmlEntities(
+        part.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
+      );
+      return { isPre: true, text: preText };
+    }
+    const withBreaks = part
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|h[1-6]|li|blockquote)>/gi, '\n');
+    const plainText = decodeHtmlEntities(withBreaks.replace(/<[^>]*>/g, '')).replace(
+      /\n{3,}/g,
+      '\n\n'
+    );
+    return { isPre: false, text: plainText };
+  });
+
+  if (segments.length > 0 && !segments[0].isPre) {
+    segments[0].text = segments[0].text.replace(/^\s+/, '');
+  }
+  if (segments.length > 0 && !segments[segments.length - 1].isPre) {
+    segments[segments.length - 1].text = segments[segments.length - 1].text.replace(/\s+$/, '');
+  }
+
+  return segments.map((s) => s.text).join('');
 }
 
 /**

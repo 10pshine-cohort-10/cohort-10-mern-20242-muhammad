@@ -3,6 +3,34 @@ import PropTypes from 'prop-types';
 import { Search, X, Pin, Star } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 
+/**
+ * @typedef {'all' | 'pinned' | 'favorite'} SearchFilterOption
+ */
+
+/**
+ * @typedef {'newest' | 'oldest' | 'created_desc'} SearchSortOption
+ */
+
+/**
+ * @typedef {Object} SearchFilterPayload
+ * @property {string} search
+ * @property {'true' | undefined} pinned
+ * @property {'true' | undefined} favorite
+ * @property {SearchSortOption} sort
+ */
+
+/**
+ * @typedef {Object} SearchBarProps
+ * @property {(payload: SearchFilterPayload) => void} onFilterChange
+ * @property {SearchFilterOption} [activeFilter]
+ * @property {(filter: SearchFilterOption) => void} [onFilterSelect]
+ */
+
+/**
+ * Search, sort, and collection filter bar for notes.
+ * @param {SearchBarProps} props
+ * @returns {JSX.Element}
+ */
 const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('newest');

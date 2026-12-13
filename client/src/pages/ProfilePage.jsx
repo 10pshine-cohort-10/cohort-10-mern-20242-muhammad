@@ -107,6 +107,7 @@ const ProfilePage = () => {
     try {
       await authService.changePassword({ currentPassword, newPassword });
       setPasswordMsg({ text: 'Password changed successfully!', type: 'success' });
+      setConfirmError('');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -172,7 +173,13 @@ const ProfilePage = () => {
             label="Email Address"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+              const nextEmail = e.target.value;
+              setEmail(nextEmail);
+              if (nextEmail.toLowerCase() === (user?.email || '').toLowerCase()) {
+                setProfileCurrentPasswordError('');
+              }
+            }}
             disabled={profileLoading}
             required
           />
@@ -232,7 +239,8 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => setCurrentPassword(e.target.value)}
+            disabled={passwordLoading}
             required
           />
 
@@ -241,13 +249,14 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={newPassword}
-            onChange={(e) => {
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
               const val = e.target.value;
               setNewPassword(val);
               if (confirmPassword && val === confirmPassword) {
                 setConfirmError('');
               }
             }}
+            disabled={passwordLoading}
             required
           />
 
@@ -256,7 +265,7 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={confirmPassword}
-            onChange={(e) => {
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
               const val = e.target.value;
               setConfirmPassword(val);
               if (val && newPassword && val !== newPassword) {
@@ -266,6 +275,7 @@ const ProfilePage = () => {
               }
             }}
             error={confirmError}
+            disabled={passwordLoading}
             required
           />
 
