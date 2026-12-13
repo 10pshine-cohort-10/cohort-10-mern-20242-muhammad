@@ -377,7 +377,11 @@ function htmlToExportText(html) {
     segments[segments.length - 1].text = segments[segments.length - 1].text.replace(/\s+$/, '');
   }
 
-  return segments.map((s) => s.text).join('');
+  return segments.reduce((acc, seg, idx) => {
+    if (idx === 0) return seg.text;
+    const needsSeparator = !acc.endsWith('\n') && !seg.text.startsWith('\n');
+    return needsSeparator ? `${acc}\n${seg.text}` : `${acc}${seg.text}`;
+  }, '');
 }
 
 /**

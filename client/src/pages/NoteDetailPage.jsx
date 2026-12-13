@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pin, Star, Download, Trash2, Save } from 'lucide-react';
 import NoteEditor from '../components/notes/NoteEditor';
@@ -29,6 +29,11 @@ const NoteDetailPage = () => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  const activeRouteIdRef = useRef(String(id));
+  activeRouteIdRef.current = String(id);
+  const latestCategoryRef = useRef(category);
+  latestCategoryRef.current = category;
 
   useEffect(() => {
     let ignore = false;
@@ -77,6 +82,8 @@ const NoteDetailPage = () => {
       return;
     }
 
+    const savedRouteId = String(id);
+    const submittedCategory = category;
     setSaving(true);
     setError('');
     setSuccessMsg('');
@@ -91,19 +98,23 @@ const NoteDetailPage = () => {
       };
 
       const response = await notesService.updateNote(id, payload);
+      if (activeRouteIdRef.current !== savedRouteId) return;
       const updated = response?.data?.data?.note;
       if (updated) {
         setUpdatedAt(updated.updated_at);
-        if (updated.category !== undefined) {
+        if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
           setCategory(updated.category);
         }
       }
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (err) {
+      if (activeRouteIdRef.current !== savedRouteId) return;
       setError(err.response?.data?.message || err.message || 'Failed to save note');
     } finally {
-      setSaving(false);
+      if (activeRouteIdRef.current === savedRouteId) {
+        setSaving(false);
+      }
     }
   };
 

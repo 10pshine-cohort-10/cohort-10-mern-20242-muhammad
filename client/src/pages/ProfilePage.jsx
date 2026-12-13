@@ -178,6 +178,11 @@ const ProfilePage = () => {
               setEmail(nextEmail);
               if (nextEmail.toLowerCase() === (user?.email || '').toLowerCase()) {
                 setProfileCurrentPasswordError('');
+                setProfileMsg((prev) =>
+                  prev.text === 'Please enter your current password to change your email address'
+                    ? { text: '', type: '' }
+                    : prev
+                );
               }
             }}
             disabled={profileLoading}
