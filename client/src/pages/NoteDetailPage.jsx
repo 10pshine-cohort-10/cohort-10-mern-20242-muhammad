@@ -9,6 +9,12 @@ import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
 import { formatDate } from '../utils/helpers';
 
+/**
+ * @typedef {import('../services/notesService').NoteItem} NoteItem
+ * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
+ * @typedef {import('../services/notesService').ExportFormat} ExportFormat
+ */
+
 const NoteDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -30,13 +36,19 @@ const NoteDetailPage = () => {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  /** @type {React.MutableRefObject<string>} */
   const activeRouteIdRef = useRef(String(id));
   activeRouteIdRef.current = String(id);
+  /** @type {React.MutableRefObject<string>} */
   const latestCategoryRef = useRef(category);
   latestCategoryRef.current = category;
+  /** @type {React.MutableRefObject<number>} */
+  const latestSaveIdRef = useRef(0);
 
   useEffect(() => {
     let ignore = false;
+    latestSaveIdRef.current += 1;
+    setSaving(false);
     setLoadedNoteId(null);
     setLoadError('');
     setError('');
@@ -45,8 +57,9 @@ const NoteDetailPage = () => {
     const loadNote = async () => {
       try {
         setLoading(true);
-        const response = await notesService.getNoteById(id);
+        const response = await notesService.getNoteById(/** @type {string} */ (id));
         if (ignore) return;
+        /** @type {NoteItem | undefined} */
         const note = response?.data?.data?.note;
         if (note) {
           setTitle(note.title);
@@ -74,6 +87,10 @@ const NoteDetailPage = () => {
     };
   }, [id]);
 
+  /**
+   * @param {React.FormEvent<HTMLFormElement>} e
+   * @returns {Promise<void>}
+   */
   const handleSave = async (e) => {
     e.preventDefault();
     if (loadedNoteId !== String(id)) return;
@@ -83,11 +100,15 @@ const NoteDetailPage = () => {
     }
 
     const savedRouteId = String(id);
+    const saveId = ++latestSaveIdRef.current;
+    const isCurrentSave = () =>
+      activeRouteIdRef.current === savedRouteId && latestSaveIdRef.current === saveId;
     const submittedCategory = category;
     setSaving(true);
     setError('');
     setSuccessMsg('');
     try {
+      /** @type {UpdateNoteRequest} */
       const payload = {
         title: title.trim(),
         content,
@@ -97,30 +118,36 @@ const NoteDetailPage = () => {
         is_favorite: isFavorite ? 1 : 0,
       };
 
-      const response = await notesService.updateNote(id, payload);
-      if (activeRouteIdRef.current !== savedRouteId) return;
+      const response = await notesService.updateNote(/** @type {string} */ (id), payload);
+      if (!isCurrentSave()) return;
+      /** @type {NoteItem | undefined} */
       const updated = response?.data?.data?.note;
       if (updated) {
-        setUpdatedAt(updated.updated_at);
+        setUpdatedAt(updated.updated_at ?? null);
         if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
           setCategory(updated.category);
         }
       }
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
-    } catch (err) {
-      if (activeRouteIdRef.current !== savedRouteId) return;
-      setError(err.response?.data?.message || err.message || 'Failed to save note');
+    } catch (/** @type {unknown} */ err) {
+      if (!isCurrentSave()) return;
+      const errObj = /** @type {{ response?: { data?: { message?: string } }, message?: string }} */ (err);
+      setError(errObj?.response?.data?.message || errObj?.message || 'Failed to save note');
     } finally {
-      if (activeRouteIdRef.current === savedRouteId) {
+      if (isCurrentSave()) {
         setSaving(false);
       }
     }
   };
 
+  /**
+   * @param {ExportFormat} format
+   * @returns {Promise<void>}
+   */
   const handleExport = async (format) => {
     try {
-      const response = await notesService.exportNote(id, format);
+      const response = await notesService.exportNote(/** @type {string} */ (id), format);
       if (typeof window !== 'undefined' && window.URL?.createObjectURL) {
         const blob = new Blob([response.data], {
           type: format === 'pdf' ? 'application/pdf' : 'text/plain;charset=utf-8',
