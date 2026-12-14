@@ -344,6 +344,12 @@ function buildPdfBuffer(title, bodyText) {
 }
 
 /**
+ * @typedef {Object} ExportSegment
+ * @property {boolean} isPre
+ * @property {string} text
+ */
+
+/**
  * Convert stored note HTML to plain text for export, preserving line/paragraph breaks
  * and preformatted whitespace, and stripping tags before decoding entities.
  * @param {string} html
@@ -352,6 +358,7 @@ function buildPdfBuffer(title, bodyText) {
 function htmlToExportText(html) {
   if (!html) return '';
   const parts = String(html).split(/(<pre\b[^>]*>[\s\S]*?<\/pre>)/gi).filter(Boolean);
+  /** @type {ExportSegment[]} */
   const segments = parts.map((part) => {
     const isPre = /^<pre\b[^>]*>[\s\S]*<\/pre>$/i.test(part);
     if (isPre) {
@@ -377,12 +384,28 @@ function htmlToExportText(html) {
     segments[segments.length - 1].text = segments[segments.length - 1].text.replace(/\s+$/, '');
   }
 
-  const nonEmptySegments = segments.filter((s) => s.text.length > 0);
-  return nonEmptySegments.reduce((acc, seg, idx) => {
-    if (idx === 0) return seg.text;
-    const needsSeparator = !acc.endsWith('\n') && !seg.text.startsWith('\n');
-    return needsSeparator ? `${acc}\n${seg.text}` : `${acc}${seg.text}`;
-  }, '');
+  /** @type {ExportSegment[]} */
+  const nonEmptySegments = segments.filter(
+    /**
+     * @param {ExportSegment} s
+     * @returns {boolean}
+     */
+    (s) => s.text.length > 0
+  );
+  return nonEmptySegments.reduce(
+    /**
+     * @param {string} acc
+     * @param {ExportSegment} seg
+     * @param {number} idx
+     * @returns {string}
+     */
+    (acc, seg, idx) => {
+      if (idx === 0) return seg.text;
+      const needsSeparator = !acc.endsWith('\n') && !seg.text.startsWith('\n');
+      return needsSeparator ? `${acc}\n${seg.text}` : `${acc}${seg.text}`;
+    },
+    ''
+  );
 }
 
 /**
