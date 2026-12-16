@@ -5,6 +5,17 @@ const { sanitizePlainText, sanitizeRichContent } = require('./sanitize');
 
 const ALLOWED_EXTENSIONS = ['.txt', '.md', '.html', '.json'];
 
+/** @param {string} value */
+function escapeHtmlText(value) {
+  return value.replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char] ?? char);
+}
+
 /**
  * Extract file extension in lowercase (e.g. '.txt').
  * @param {string} filename
@@ -41,10 +52,10 @@ function plainTextToHtml(text) {
   if (lines.length === 0) return '<p>Imported note</p>';
   return lines
     .map((line) => {
-      if (line.startsWith('# ')) return `<h1>${line.slice(2)}</h1>`;
-      if (line.startsWith('## ')) return `<h2>${line.slice(3)}</h2>`;
-      if (line.startsWith('### ')) return `<h3>${line.slice(4)}</h3>`;
-      return `<p>${line}</p>`;
+      if (line.startsWith('# ')) return `<h1>${escapeHtmlText(line.slice(2))}</h1>`;
+      if (line.startsWith('## ')) return `<h2>${escapeHtmlText(line.slice(3))}</h2>`;
+      if (line.startsWith('### ')) return `<h3>${escapeHtmlText(line.slice(4))}</h3>`;
+      return `<p>${escapeHtmlText(line)}</p>`;
     })
     .join('');
 }
@@ -56,6 +67,10 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
     parsed = typeof content === 'object' ? content : JSON.parse(String(content));
   } catch {
     throw new AppError('Invalid JSON file content', 400, 'INVALID_JSON_IMPORT');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new AppError('JSON import must contain a note object', 400, 'INVALID_JSON_IMPORT');
   }
 
   let htmlContent = '';

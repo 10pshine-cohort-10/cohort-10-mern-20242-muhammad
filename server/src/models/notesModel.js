@@ -285,6 +285,13 @@ async function update(id, userId, fields, expectedRevision) {
           const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
           if (header.affectedRows === 0) {
             if (expectedRevision !== undefined) {
+              const [existingRows] = await conn.execute(
+                'SELECT id FROM notes WHERE id = ? AND user_id = ? LIMIT 1',
+                [id, userId]
+              );
+              if (/** @type {Array<{ id: number }>} */ (existingRows).length === 0) {
+                throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
+              }
               throw new AppError('This note changed since it was opened. Reload it before saving.', 409, 'NOTE_VERSION_CONFLICT');
             }
             throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
