@@ -41,6 +41,15 @@ async function findById(id) {
   return rows[0] || null;
 }
 
+/** Find a user by stable account ID, including password_hash for credential checks. */
+async function findByIdWithPassword(id) {
+  const [rows] = await query(
+    'SELECT id, name, username, email, password_hash, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
+    [id]
+  );
+  return rows[0] || null;
+}
+
 /**
  * Create a new user.
  * @param {{ name?: string, username?: string, email: string, password_hash: string }} data
@@ -84,6 +93,7 @@ module.exports = {
   findByEmail,
   findByUsername,
   findById,
+  findByIdWithPassword,
   create,
   updateProfile,
   updatePassword,

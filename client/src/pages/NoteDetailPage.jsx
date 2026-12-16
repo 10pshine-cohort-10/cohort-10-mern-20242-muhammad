@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pin, Star, Download, Trash2, Save } from 'lucide-react';
 import NoteEditor from '../components/notes/NoteEditor';
@@ -20,6 +20,10 @@ const NoteDetailPage = () => {
   const [isPinned, setIsPinned] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [revision, setRevision] = useState(null);
+  const [loadedNoteId, setLoadedNoteId] = useState(null);
+  const [failedLoadId, setFailedLoadId] = useState(null);
+  const activeNoteId = useRef(id);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,13 +33,25 @@ const NoteDetailPage = () => {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
+    activeNoteId.current = id;
+    let isActive = true;
+    setLoadedNoteId(null);
+    setFailedLoadId(null);
+    setTitle('');
+    setContent('');
+    setCategory('');
+    setTags('');
+    setIsPinned(false);
+    setIsFavorite(false);
+    setUpdatedAt(null);
+    setRevision(null);
     const loadNote = async () => {
       try {
         setLoading(true);
         setError('');
         const response = await notesService.getNoteById(id);
         const note = response?.data?.data?.note;
-        if (note) {
+        if (isActive && note) {
           setTitle(note.title);
           setContent(note.content);
           setCategory(note.category || '');
@@ -43,19 +59,29 @@ const NoteDetailPage = () => {
           setIsPinned(Boolean(note.is_pinned));
           setIsFavorite(Boolean(note.is_favorite));
           setUpdatedAt(note.updated_at || note.created_at);
+          setRevision(note.revision);
+          setLoadedNoteId(id);
+        } else if (isActive) {
+          setError('Note not found');
+          setFailedLoadId(id);
         }
       } catch (err) {
-        setError(err.response?.data?.message || err.message || 'Failed to load note');
+        if (isActive) {
+          setError(err.response?.data?.message || err.message || 'Failed to load note');
+          setFailedLoadId(id);
+        }
       } finally {
-        setLoading(false);
+        if (isActive) setLoading(false);
       }
     };
 
     loadNote();
+    return () => { isActive = false; };
   }, [id]);
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (loadedNoteId !== id || revision === null) return;
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
@@ -69,6 +95,7 @@ const NoteDetailPage = () => {
         title: title.trim(),
         content,
         is_pinned: isPinned ? 1 : 0,
+        expected_revision: revision,
       };
       if (category.trim()) payload.category = category.trim();
       if (tags.trim()) payload.tags = tags.trim();
@@ -76,13 +103,16 @@ const NoteDetailPage = () => {
 
       const response = await notesService.updateNote(id, payload);
       const updated = response?.data?.data?.note;
-      if (updated) {
+      if (updated && activeNoteId.current === id) {
         setUpdatedAt(updated.updated_at);
+        setRevision(updated.revision);
       }
-      setSuccessMsg('Note saved successfully!');
-      setTimeout(() => setSuccessMsg(''), 3000);
+      if (activeNoteId.current === id) {
+        setSuccessMsg('Note saved successfully!');
+        setTimeout(() => setSuccessMsg(''), 3000);
+      }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to save note');
+      if (activeNoteId.current === id) setError(err.response?.data?.message || err.message || 'Failed to save note');
     } finally {
       setSaving(false);
     }
@@ -127,10 +157,23 @@ const NoteDetailPage = () => {
     }
   };
 
-  if (loading) {
+  if (loading || (loadedNoteId !== id && failedLoadId !== id)) {
     return (
       <div className="py-24">
         <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (loadedNoteId !== id) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <p className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">
+          {error || 'This note could not be loaded.'}
+        </p>
+        <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>
+          Back to dashboard
+        </Button>
       </div>
     );
   }
@@ -193,7 +236,7 @@ const NoteDetailPage = () => {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loadedNoteId !== id}
           >
             <Save size={15} strokeWidth={1.75} />
             <span>{saving ? 'Saving...' : 'Save Changes'}</span>

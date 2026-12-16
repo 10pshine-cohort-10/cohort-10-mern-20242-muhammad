@@ -10,6 +10,7 @@ import ConfirmDeleteModal from '../components/common/ConfirmDeleteModal';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import { useNotes } from '../hooks/useNotes';
+import { useAuth } from '../hooks/useAuth';
 
 const DashboardPage = () => {
   const {
@@ -41,6 +42,8 @@ const DashboardPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [draftOwnerId, setDraftOwnerId] = useState(null);
 
   const handleFilterChange = useCallback((params) => {
     setFilterParams(params);
@@ -89,7 +92,7 @@ const DashboardPage = () => {
       if (newTags.trim()) payload.tags = newTags.trim();
       if (newIsFavorite) payload.is_favorite = 1;
 
-      await createNote(payload);
+      await createNote(payload, draftOwnerId);
       setIsModalOpen(false);
       setNewTitle('');
       setNewContent('');
@@ -193,6 +196,7 @@ const DashboardPage = () => {
           <Button
             onClick={() => {
               setFormError('');
+              setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
             }}
           >
@@ -235,6 +239,7 @@ const DashboardPage = () => {
             onNoteClick={(id) => navigate(`/notes/${id}`)}
             onCreateNote={() => {
               setFormError('');
+              setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
             }}
           />

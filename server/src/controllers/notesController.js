@@ -5,6 +5,15 @@ const logger = require('../config/logger');
 
 async function createNote(req, res, next) {
   try {
+    const expectedUserHeader = req.get('x-expected-user-id');
+    const expectedUserId = Number(expectedUserHeader);
+    if (expectedUserHeader !== undefined &&
+        (!Number.isSafeInteger(expectedUserId) || expectedUserId !== req.user.userId)) {
+      const err = new Error('The signed-in account changed. Reload before saving this note.');
+      err.statusCode = 409;
+      err.code = 'ACCOUNT_CHANGED';
+      throw err;
+    }
     const { title, content, category, tags, is_pinned, is_favorite } = req.body;
     const note = await notesService.createNote(req.user.userId, {
       title,
@@ -27,8 +36,10 @@ async function createNote(req, res, next) {
 
 async function getAllNotes(req, res, next) {
   try {
-    const { page, limit } = req.query;
-    const allNotes = await notesService.getNotesByUser(req.user.userId);
+    const { page, limit, search, pinned, favorite, category, tag, sort } = req.query;
+    const allNotes = await notesService.getNotesByUser(req.user.userId, {
+      search, pinned, favorite, category, tag, sort,
+    });
     const { items: notes, pagination } = notesService.paginateNotes(allNotes, page, limit);
 
     logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
@@ -58,7 +69,7 @@ async function getNoteById(req, res, next) {
 
 async function updateNote(req, res, next) {
   try {
-    const { title, content, category, tags, is_pinned, is_favorite } = req.body;
+    const { title, content, category, tags, is_pinned, is_favorite, expected_revision } = req.body;
     const note = await notesService.updateNote(req.params.id, req.user.userId, {
       title,
       content,
@@ -66,6 +77,7 @@ async function updateNote(req, res, next) {
       tags,
       is_pinned,
       is_favorite,
+      expected_revision,
     });
     logger.info({ event: 'note.updated', userId: req.user.userId, noteId: note.id }, 'Note updated successfully');
     return res.json({

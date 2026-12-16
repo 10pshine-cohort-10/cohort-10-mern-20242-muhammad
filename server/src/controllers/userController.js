@@ -85,7 +85,7 @@ async function updateProfile(req, res, next) {
     const { username, email, currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    const user = await userModel.findByEmail(req.user.email);
+    const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
     }
@@ -134,7 +134,7 @@ async function changePassword(req, res, next) {
     const { currentPassword, newPassword } = req.body;
     const userId = req.user.userId;
 
-    const user = await userModel.findByEmail(req.user.email);
+    const user = await userModel.findByIdWithPassword(userId);
     if (!user) {
       return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
     }

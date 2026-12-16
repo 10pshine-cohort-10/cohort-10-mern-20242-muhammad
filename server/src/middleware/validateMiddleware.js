@@ -1,6 +1,6 @@
 'use strict';
 
-const { body, validationResult } = require('express-validator');
+const { body, query, validationResult } = require('express-validator');
 
 const usernameRule = () =>
   body('username')
@@ -48,6 +48,11 @@ const noteValidation = [
 ];
 
 const updateNoteValidation = [
+  body('expected_revision')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('Note revision must be a positive integer')
+    .toInt(),
   body('title')
     .optional()
     .trim()
@@ -56,6 +61,16 @@ const updateNoteValidation = [
     .isLength({ max: 255 })
     .withMessage('Title must not exceed 255 characters'),
   body('content').optional(),
+];
+
+const noteListValidation = [
+  query('search').optional().isString().withMessage('Search must be a single string value'),
+  query('pinned').optional().isIn(['true', 'false']).withMessage('Pinned must be true or false'),
+  query('favorite').optional().isIn(['true', 'false']).withMessage('Favorite must be true or false'),
+  query('category').optional().isString().withMessage('Category must be a single string value'),
+  query('tag').optional().isString().withMessage('Tag must be a single string value'),
+  query('sort').optional().isIn(['newest', 'oldest', 'updated_asc', 'created_desc', 'created_asc', 'title'])
+    .withMessage('Sort option is invalid'),
 ];
 
 const profileValidation = [
@@ -97,6 +112,7 @@ module.exports = {
   loginValidation,
   noteValidation,
   updateNoteValidation,
+  noteListValidation,
   profileValidation,
   changePasswordValidation,
   validate,

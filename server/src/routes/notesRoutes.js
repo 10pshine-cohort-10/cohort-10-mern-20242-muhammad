@@ -5,6 +5,7 @@ const { protect } = require('../middleware/authMiddleware');
 const {
   noteValidation,
   updateNoteValidation,
+  noteListValidation,
   validate,
 } = require('../middleware/validateMiddleware');
 const {
@@ -19,7 +20,7 @@ const router = Router();
 
 router.use(protect);
 
-router.get('/', getAllNotes);
+router.get('/', noteListValidation, validate, getAllNotes);
 router.post('/', noteValidation, validate, createNote);
 router.get('/:id', getNoteById);
 router.put('/:id', updateNoteValidation, validate, updateNote);

@@ -13,6 +13,7 @@ async function ensureOptionalColumns() {
     "ALTER TABLE notes ADD COLUMN IF NOT EXISTS category VARCHAR(100) NOT NULL DEFAULT 'General'",
     "ALTER TABLE notes ADD COLUMN IF NOT EXISTS tags VARCHAR(255) NOT NULL DEFAULT ''",
     'ALTER TABLE notes ADD COLUMN IF NOT EXISTS is_favorite TINYINT(1) NOT NULL DEFAULT 0',
+    'ALTER TABLE notes ADD COLUMN IF NOT EXISTS revision INT UNSIGNED NOT NULL DEFAULT 1',
   ];
   for (const sql of statements) {
     try {
@@ -50,7 +51,7 @@ function stripHtml(html) {
 }
 
 const SELECT_COLUMNS =
-  'id, user_id, title, content, content_text, category, tags, is_pinned, is_favorite, created_at, updated_at';
+  'id, user_id, title, content, content_text, category, tags, is_pinned, is_favorite, revision, created_at, updated_at';
 
 /**
  * Create a new note and return the full note row.
@@ -141,7 +142,7 @@ async function findById(id, userId) {
 /**
  * Update a note dynamically by provided fields.
  */
-async function update(id, userId, fields) {
+async function update(id, userId, fields, expectedRevision) {
   const allowedFields = [
     'title',
     'content',
@@ -167,12 +168,19 @@ async function update(id, userId, fields) {
   }
 
   setClauses.push('updated_at = NOW()');
+  setClauses.push('revision = revision + 1');
   params.push(id, userId);
+  let whereClause = 'id = ? AND user_id = ?';
+  if (expectedRevision !== undefined) {
+    whereClause += ' AND revision = ?';
+    params.push(expectedRevision);
+  }
 
-  await runWithSchemaFallback(
-    `UPDATE notes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
+  const [result] = await runWithSchemaFallback(
+    `UPDATE notes SET ${setClauses.join(', ')} WHERE ${whereClause}`,
     params
   );
+  if (expectedRevision !== undefined && result.affectedRows === 0) return null;
 
   const [rows] = await runWithSchemaFallback(
     `SELECT ${SELECT_COLUMNS} FROM notes WHERE id = ? AND user_id = ? LIMIT 1`,

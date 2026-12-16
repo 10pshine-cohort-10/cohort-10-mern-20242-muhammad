@@ -27,11 +27,11 @@ export const useNotes = () => {
     }
   }, []);
 
-  const createNote = async (data) => {
+  const createNote = async (data, expectedUserId) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await notesService.createNote(data);
+      const response = await notesService.createNote(data, expectedUserId);
       return response?.data?.data?.note;
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Failed to create note';

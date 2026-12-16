@@ -81,7 +81,7 @@ async function getNoteById(noteId, userId) {
   return note;
 }
 
-async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite }) {
+async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision }) {
   const note = await notesModel.findById(noteId, userId);
   assertOwnership(note, userId);
 
@@ -118,7 +118,14 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     fields.is_favorite = is_favorite ? 1 : 0;
   }
 
-  return notesModel.update(noteId, userId, fields);
+  const updated = await notesModel.update(noteId, userId, fields, expected_revision);
+  if (!updated && expected_revision !== undefined) {
+    const error = new Error('This note changed since it was opened. Reload it before saving.');
+    error.statusCode = 409;
+    error.code = 'NOTE_VERSION_CONFLICT';
+    throw error;
+  }
+  return updated;
 }
 
 async function deleteNote(noteId, userId) {
