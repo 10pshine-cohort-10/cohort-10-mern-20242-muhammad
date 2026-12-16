@@ -42,6 +42,14 @@ async function query(sql, params) {
   }
 }
 
+/** Run static DDL with the text protocol instead of a prepared statement.
+ * @param {string} sql
+ * @returns {Promise<[import('mysql2/promise').QueryResult, import('mysql2/promise').FieldPacket[]]>}
+ */
+async function queryText(sql) {
+  return pool.query(sql);
+}
+
 /**
  * Test MySQL database connectivity.
  * @returns {Promise<{ success: boolean, message: string, code?: string }>}
@@ -111,4 +119,4 @@ async function transaction(callback) {
   }
 }
 
-module.exports = { pool, query, testConnection, transaction };
+module.exports = { pool, query, queryText, testConnection, transaction };
