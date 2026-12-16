@@ -7,7 +7,7 @@ import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
-import { formatDate } from '../utils/helpers';
+import { formatDate, getErrorMessage } from '../utils/helpers';
 
 /**
  * @typedef {import('../services/notesService').NoteItem} NoteItem
@@ -16,7 +16,7 @@ import { formatDate } from '../utils/helpers';
  */
 
 const NoteDetailPage = () => {
-  const { id } = useParams();
+  const { id = '' } = useParams();
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
@@ -25,7 +25,8 @@ const NoteDetailPage = () => {
   const [tags, setTags] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState(null);
+  const [updatedAt, setUpdatedAt] = useState(/** @type {string | Date | null} */ (null));
+  const [revision, setRevision] = useState(/** @type {number | null} */ (null));
 
   const [loading, setLoading] = useState(true);
   const [loadedNoteId, setLoadedNoteId] = useState(/** @type {string | null} */ (null));
@@ -53,6 +54,7 @@ const NoteDetailPage = () => {
     setLoadError('');
     setError('');
     setSuccessMsg('');
+    setRevision(null);
 
     const loadNote = async () => {
       try {
@@ -69,13 +71,14 @@ const NoteDetailPage = () => {
           setIsPinned(Boolean(note.is_pinned));
           setIsFavorite(Boolean(note.is_favorite));
           setUpdatedAt(note.updated_at || note.created_at);
+          setRevision(note.revision);
           setLoadedNoteId(String(id));
         } else {
           setLoadError('Note not found');
         }
       } catch (err) {
         if (ignore) return;
-        setLoadError(err.response?.data?.message || err.message || 'Failed to load note');
+        setLoadError(getErrorMessage(err, 'Failed to load note'));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -88,12 +91,12 @@ const NoteDetailPage = () => {
   }, [id]);
 
   /**
-   * @param {React.FormEvent<HTMLFormElement>} e
+   * @param {React.SyntheticEvent<HTMLFormElement | HTMLButtonElement>} e
    * @returns {Promise<void>}
    */
   const handleSave = async (e) => {
     e.preventDefault();
-    if (loadedNoteId !== String(id)) return;
+    if (loadedNoteId !== String(id) || revision === null) return;
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
@@ -116,6 +119,7 @@ const NoteDetailPage = () => {
         tags: tags.trim(),
         is_pinned: isPinned ? 1 : 0,
         is_favorite: isFavorite ? 1 : 0,
+        expected_revision: revision,
       };
 
       const response = await notesService.updateNote(/** @type {string} */ (id), payload);
@@ -124,6 +128,7 @@ const NoteDetailPage = () => {
       const updated = response?.data?.data?.note;
       if (updated) {
         setUpdatedAt(updated.updated_at ?? null);
+        setRevision(updated.revision);
         if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
           setCategory(updated.category);
         }
@@ -167,7 +172,7 @@ const NoteDetailPage = () => {
         window.URL.revokeObjectURL(url);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to export note');
+      setError(getErrorMessage(err, 'Failed to export note'));
     }
   };
 
@@ -178,7 +183,7 @@ const NoteDetailPage = () => {
       setConfirmDeleteOpen(false);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to delete note');
+      setError(getErrorMessage(err, 'Failed to delete note'));
       setDeleting(false);
       setConfirmDeleteOpen(false);
     }

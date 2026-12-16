@@ -30,7 +30,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'X-Expected-User-Id'],
   })
 );
 
@@ -70,6 +70,8 @@ app.get('/api/health', (req, res) => {
 // Mount Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/notes', require('./routes/notesRoutes'));
+// Versioned note writes enforce expected revisions and account ownership headers.
+app.use('/api/v2/notes', require('./routes/notesRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 
 // 404 handler

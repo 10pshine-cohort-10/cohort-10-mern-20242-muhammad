@@ -20,7 +20,7 @@ function stripHtml(html) {
 }
 
 const SELECT_COLUMNS =
-  'id, user_id, title, content, content_text, category, tags, is_pinned, is_favorite, created_at, updated_at';
+  'id, user_id, title, content, content_text, category, tags, is_pinned, is_favorite, revision, created_at, updated_at';
 
 /**
  * @typedef {Object} NoteRow
@@ -33,6 +33,7 @@ const SELECT_COLUMNS =
  * @property {string} tags
  * @property {number} is_pinned
  * @property {number} is_favorite
+ * @property {number} revision
  * @property {Date|string} created_at
  * @property {Date|string} updated_at
  */
@@ -62,11 +63,11 @@ function escapeLikePattern(value) {
  * Build shared WHERE clause and bind parameters for note queries.
  * @param {number} userId
  * @param {NoteFilterOptions} [options={}]
- * @returns {{ whereSql: string, params: Array<unknown> }}
+ * @returns {{ whereSql: string, params: Array<import('mysql2').ExecuteValues> }}
  */
 function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = {}) {
   let whereSql = 'WHERE user_id = ?';
-  /** @type {Array<unknown>} */
+  /** @type {Array<import('mysql2').ExecuteValues>} */
   const params = [userId];
 
   if (search && search.trim()) {
@@ -230,9 +231,10 @@ async function findById(id, userId) {
  * @param {number|string} id
  * @param {number} userId
  * @param {Record<string, unknown>} fields
+ * @param {number} [expectedRevision]
  * @returns {Promise<NoteRow>}
  */
-async function update(id, userId, fields) {
+async function update(id, userId, fields, expectedRevision) {
   try {
     const allowedFields = [
       'title',
@@ -243,8 +245,9 @@ async function update(id, userId, fields) {
       'is_pinned',
       'is_favorite',
     ];
+    /** @type {string[]} */
     const setClauses = [];
-    /** @type {Array<unknown>} */
+    /** @type {Array<import('mysql2').ExecuteValues>} */
     const params = [];
 
     const updatedFields = { ...fields };
@@ -255,12 +258,18 @@ async function update(id, userId, fields) {
     for (const field of allowedFields) {
       if (updatedFields[field] !== undefined) {
         setClauses.push(`${field} = ?`);
-        params.push(updatedFields[field]);
+        params.push(/** @type {import('mysql2').ExecuteValues} */ (updatedFields[field]));
       }
     }
 
     setClauses.push('updated_at = NOW()');
+    setClauses.push('revision = revision + 1');
     params.push(id, userId);
+    let whereClause = 'id = ? AND user_id = ?';
+    if (expectedRevision !== undefined) {
+      whereClause += ' AND revision = ?';
+      params.push(expectedRevision);
+    }
 
     return await db.transaction(
       /**
@@ -270,11 +279,14 @@ async function update(id, userId, fields) {
       async (conn) => {
         try {
           const [result] = await conn.execute(
-            `UPDATE notes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
+            `UPDATE notes SET ${setClauses.join(', ')} WHERE ${whereClause}`,
             params
           );
           const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
           if (header.affectedRows === 0) {
+            if (expectedRevision !== undefined) {
+              throw new AppError('This note changed since it was opened. Reload it before saving.', 409, 'NOTE_VERSION_CONFLICT');
+            }
             throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
           }
 
@@ -323,7 +335,7 @@ async function ensureNotesSchemaColumns() {
        FROM INFORMATION_SCHEMA.COLUMNS
        WHERE TABLE_SCHEMA = DATABASE()
          AND TABLE_NAME = 'notes'
-         AND COLUMN_NAME IN ('category', 'tags', 'is_favorite')`,
+         AND COLUMN_NAME IN ('category', 'tags', 'is_favorite', 'revision')`,
       []
     );
     const existing = new Set(
@@ -344,6 +356,10 @@ async function ensureNotesSchemaColumns() {
         name: 'is_favorite',
         ddl: 'ALTER TABLE notes ADD COLUMN is_favorite TINYINT(1) NOT NULL DEFAULT 0',
       },
+      {
+        name: 'revision',
+        ddl: 'ALTER TABLE notes ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 1',
+      },
     ];
 
     for (const col of requiredColumns) {
@@ -358,6 +374,27 @@ async function ensureNotesSchemaColumns() {
             throw err;
           }
         }
+      }
+    }
+
+    const [triggers] = await query(
+      `SELECT TRIGGER_NAME
+       FROM INFORMATION_SCHEMA.TRIGGERS
+       WHERE TRIGGER_SCHEMA = DATABASE()
+         AND EVENT_OBJECT_TABLE = 'notes'
+         AND TRIGGER_NAME = 'notes_revision_guard'`,
+      []
+    );
+    if (/** @type {Array<{ TRIGGER_NAME: string }>} */ (triggers).length === 0) {
+      try {
+        await db.queryText(
+          `CREATE TRIGGER notes_revision_guard BEFORE UPDATE ON notes
+           FOR EACH ROW SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision)`
+        );
+      } catch (err) {
+        /** @type {{ code?: string }} */
+        const dbErr = err && typeof err === 'object' ? err : {};
+        if (dbErr.code !== 'ER_TRG_ALREADY_EXISTS') throw err;
       }
     }
   } catch (err) {

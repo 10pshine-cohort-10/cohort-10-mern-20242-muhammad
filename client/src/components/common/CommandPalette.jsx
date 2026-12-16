@@ -7,6 +7,11 @@ import { useTheme } from '../../context/ThemeContext';
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+const normalizeSearchText = (value = '') => value
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLocaleLowerCase();
+
 /**
  * @typedef {Object} CommandNoteItem
  * @property {number | string} id
@@ -54,7 +59,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
   }, [isOpen, onQueryChange]);
 
   const items = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearchText(query.trim());
     const actions = [
       {
         id: 'action-new',
@@ -93,8 +98,8 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
       .filter(
         (n) =>
           !q ||
-          n.title?.toLowerCase().includes(q) ||
-          n.content_text?.toLowerCase().includes(q)
+          normalizeSearchText(n.title).includes(q) ||
+          normalizeSearchText(n.content_text).includes(q)
       )
       .slice(0, 5)
       .map((n) => ({
@@ -161,6 +166,7 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
+      aria-describedby="command-palette-active-item"
       onKeyDown={handleKeyDown}
     >
       <div className="w-full max-w-lg rounded-xl border border-subtle bg-surface text-primary shadow-elevated overflow-hidden">
@@ -198,8 +204,10 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
               return (
                 <button
                   key={item.id}
+                  id={`command-palette-item-${idx}`}
                   type="button"
                   onClick={item.onSelect}
+                  aria-current={isSelected ? 'true' : undefined}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${isSelected
                     ? 'bg-accent-soft text-accent'
                     : 'text-primary hover:bg-canvas'
@@ -217,6 +225,9 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
             })
           )}
         </div>
+        <span id="command-palette-active-item" className="sr-only" aria-live="polite" aria-atomic="true">
+          {items[activeIndex] ? `Selected: ${items[activeIndex].label}` : 'No result selected'}
+        </span>
       </div>
     </div>
   );
