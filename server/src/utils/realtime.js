@@ -6,6 +6,21 @@ const logger = require('../config/logger');
 const emitter = new EventEmitter();
 emitter.setMaxListeners(100);
 
+/**
+ * @typedef {Object} RealtimeSocket
+ * @property {{ auth?: { userId?: number|string }, query?: { userId?: number|string } }} [handshake]
+ * @property {(room: string) => void} join
+ */
+
+/**
+ * @typedef {Object} RealtimeIo
+ * @property {(event: 'connection', callback: (socket: RealtimeSocket) => void) => void} [on]
+ * @property {(room: string) => { emit: (event: string, payload: RealtimeEvent) => void }} [to]
+ */
+
+/** @typedef {{ event: string, userId: number, timestamp: string, data: object }} RealtimeEvent */
+
+/** @type {RealtimeIo | null} */
 let ioInstance = null;
 
 /**
@@ -19,7 +34,8 @@ function getUserRoom(userId) {
 
 /**
  * Attach a Socket.IO server instance (or mock in tests).
- * @param {object} io
+ * @param {RealtimeIo | null} io
+ * @returns {void}
  */
 function setIoInstance(io) {
   ioInstance = io;
@@ -39,6 +55,7 @@ function setIoInstance(io) {
  * @param {number|string} userId
  * @param {'note:created'|'note:updated'|'note:deleted'} eventName
  * @param {object} payload
+ * @returns {void}
  */
 function emitNoteEvent(userId, eventName, payload) {
   if (!userId) return;
@@ -60,8 +77,8 @@ function emitNoteEvent(userId, eventName, payload) {
 /**
  * Subscribe a listener to a user's real-time note events.
  * @param {number|string} userId
- * @param {Function} listener
- * @returns {Function} Unsubscribe function
+ * @param {(event: RealtimeEvent) => void} listener
+ * @returns {() => void} Unsubscribe function
  */
 function subscribeUser(userId, listener) {
   const room = getUserRoom(userId);

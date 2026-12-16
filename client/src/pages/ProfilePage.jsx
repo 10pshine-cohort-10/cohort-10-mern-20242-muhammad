@@ -4,6 +4,7 @@ import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import { useAuth } from '../hooks/useAuth';
 import * as authService from '../services/authService';
+import { getErrorMessage } from '../utils/helpers';
 
 const ProfilePage = () => {
   const { user, setUser } = useAuth();
@@ -39,6 +40,7 @@ const ProfilePage = () => {
     }
   }, [user]);
 
+  /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setProfileMsg({ text: '', type: '' });
@@ -78,7 +80,7 @@ const ProfilePage = () => {
       if (!isMountedRef.current || currentUserIdRef.current !== submittedUserId) {
         return;
       }
-      const msg = err.response?.data?.message || err.message || 'Failed to update profile';
+      const msg = getErrorMessage(err, 'Failed to update profile');
       setProfileMsg({ text: msg, type: 'error' });
     } finally {
       if (isMountedRef.current) {
@@ -87,6 +89,7 @@ const ProfilePage = () => {
     }
   };
 
+  /** @param {React.FormEvent<HTMLFormElement>} e */
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPasswordMsg({ text: '', type: '' });
@@ -112,7 +115,7 @@ const ProfilePage = () => {
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to change password';
+      const msg = getErrorMessage(err, 'Failed to change password');
       setPasswordMsg({ text: msg, type: 'error' });
     } finally {
       setPasswordLoading(false);
@@ -257,9 +260,7 @@ const ProfilePage = () => {
             onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
               const val = e.target.value;
               setNewPassword(val);
-              if (confirmPassword && val === confirmPassword) {
-                setConfirmError('');
-              }
+              setConfirmError(confirmPassword && val !== confirmPassword ? 'Passwords do not match' : '');
             }}
             disabled={passwordLoading}
             required

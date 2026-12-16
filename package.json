@@ -7,6 +7,7 @@
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
     "start:server": "npm start --prefix server",
+    "typecheck": "npm run typecheck --prefix client && npm run typecheck --prefix server",
     "build:client": "npm run build --prefix client",
     "test:server": "npm test --prefix server",
     "test:client": "npm test --prefix client",

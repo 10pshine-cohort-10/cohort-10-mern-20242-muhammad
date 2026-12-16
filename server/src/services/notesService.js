@@ -4,8 +4,9 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const notesModel = require('../models/notesModel');
 const { sanitizePlainText, sanitizeRichContent, decodeHtmlEntities } = require('../utils/sanitize');
-const AppError = require('../utils/AppError');
+const { parseImportedFile } = require('../utils/importer');
 const { emitNoteEvent } = require('../utils/realtime');
+const AppError = require('../utils/AppError');
 
 const FONT_REGULAR_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
 const FONT_BOLD_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
@@ -21,6 +22,7 @@ const MAX_LIMIT = 100;
  * @property {string|string[]} [tags]
  * @property {number|boolean|string} [is_pinned]
  * @property {number|boolean|string} [is_favorite]
+ * @property {number|string} [expected_revision]
  */
 
 /**
@@ -235,7 +237,7 @@ async function getNoteById(noteId, userId) {
  * @param {Partial<NotePayload>} payload
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite }) {
+async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision }) {
   try {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
@@ -271,7 +273,9 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
       fields.is_favorite = toFlag(is_favorite);
     }
 
-    const updatedNote = await notesModel.update(noteId, userId, fields);
+    const updatedNote = expected_revision !== undefined
+      ? await notesModel.update(noteId, userId, fields, Number(expected_revision))
+      : await notesModel.update(noteId, userId, fields);
     emitNoteEvent(userId, 'note:updated', { note: updatedNote });
     return updatedNote;
   } catch (err) {
@@ -294,20 +298,6 @@ async function deleteNote(noteId, userId) {
   } catch (err) {
     throw err;
   }
-}
-
-/**
- * Escape raw HTML special characters so imported text remains literal and non-executable.
- * @param {string} str
- * @returns {string}
- */
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -470,25 +460,15 @@ async function exportNote(noteId, userId, format = 'txt') {
  */
 async function importNote(userId, { filename, content }) {
   try {
-    if (typeof content !== 'string' || !content.trim()) {
-      throw new AppError('Imported file content cannot be empty', 400, 'VALIDATION_ERROR');
+    if (typeof filename !== 'string' || typeof content !== 'string') {
+      throw new AppError('Imported filename and content are required', 400, 'VALIDATION_ERROR');
     }
-    const baseName = typeof filename === 'string' && filename.trim()
-      ? filename.trim().replace(/\.[^.]+$/, '')
-      : 'Imported Note';
-    const cleanBaseTitle = sanitizePlainText(baseName);
-    if (cleanBaseTitle.length > 255) {
-      throw new AppError('Title must not exceed 255 characters', 400, 'VALIDATION_ERROR');
-    }
-    const titleToSave = cleanBaseTitle ? baseName : 'Imported Note';
-    const escapedLines = content
-      .split(/\r?\n/)
-      .map((line) => `<p>${escapeHtml(line)}</p>`)
-      .join('');
+    const parsed = parseImportedFile({ filename, content });
     return await createNote(userId, {
-      title: titleToSave,
-      content: escapedLines,
-      category: 'General',
+      title: parsed.title,
+      content: parsed.content,
+      category: parsed.category,
+      tags: parsed.tags,
     });
   } catch (err) {
     throw err;

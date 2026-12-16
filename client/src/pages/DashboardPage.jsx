@@ -10,6 +10,8 @@ import ConfirmDeleteModal from '../components/common/ConfirmDeleteModal';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import { useNotes } from '../hooks/useNotes';
+import { useAuth } from '../hooks/useAuth';
+import { getErrorMessage } from '../utils/helpers';
 
 const PAGE_LIMIT = 9;
 
@@ -40,9 +42,12 @@ const DashboardPage = () => {
   /** @type {React.MutableRefObject<HTMLInputElement | null>} */
   const fileInputRef = useRef(null);
 
-  const [sidebarFilter, setSidebarFilter] = useState('all');
+  const [sidebarFilter, setSidebarFilter] = useState(
+    /** @type {import('../components/notes/SearchBar').SearchFilterOption} */ ('all')
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [noteToDelete, setNoteToDelete] = useState(null);
+  const [draftOwnerId, setDraftOwnerId] = useState(/** @type {number | null} */ (null));
+  const [noteToDelete, setNoteToDelete] = useState(/** @type {number | string | null} */ (null));
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [newTitle, setNewTitle] = useState('');
@@ -56,19 +61,21 @@ const DashboardPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
       setFormError('');
+      setDraftOwnerId(user?.id ?? null);
       setIsModalOpen(true);
       searchParams.delete('new');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, user?.id]);
 
   /** @param {import('../components/notes/SearchBar').SearchFilterPayload} params */
-  const handleFilterChange = useCallback((params) => {
+  const handleFilterChange = useCallback((/** @type {import('../components/notes/SearchBar').SearchFilterPayload} */ params) => {
     setFilterParams({ ...params, page: 1, limit: PAGE_LIMIT });
     if (params.favorite === 'true') {
       setSidebarFilter('favorite');
@@ -96,8 +103,13 @@ const DashboardPage = () => {
     fetchNotes(filterParams).catch(() => {});
   }, [filterParams, fetchNotes]);
 
+  /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    if (draftOwnerId === null) {
+      setFormError('Your account could not be confirmed. Reload before saving this note.');
+      return;
+    }
     if (!newTitle.trim()) {
       setFormError('Title is required');
       return;
@@ -110,6 +122,7 @@ const DashboardPage = () => {
     setFormError('');
     setIsSubmitting(true);
     try {
+      /** @type {import('../services/notesService').CreateNoteRequest} */
       const payload = {
         title: newTitle.trim(),
         content: newContent,
@@ -119,7 +132,7 @@ const DashboardPage = () => {
       if (newTags.trim()) payload.tags = newTags.trim();
       if (newIsFavorite) payload.is_favorite = 1;
 
-      await createNote(payload);
+      await createNote(payload, draftOwnerId);
       setIsModalOpen(false);
       setNewTitle('');
       setNewContent('');
@@ -129,7 +142,7 @@ const DashboardPage = () => {
       setNewIsFavorite(false);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setFormError(err.response?.data?.message || err.message || 'Failed to save note');
+      setFormError(getErrorMessage(err, 'Failed to save note'));
     } finally {
       setIsSubmitting(false);
     }
@@ -139,14 +152,19 @@ const DashboardPage = () => {
   const handleFileImport = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !importNoteFile) return;
+    const expectedUserId = user?.id;
+    if (expectedUserId === undefined || expectedUserId === null) {
+      setActionError('Your account could not be confirmed. Reload before importing this note.');
+      return;
+    }
 
     setActionError('');
     try {
       const content = await file.text();
-      await importNoteFile({ filename: file.name, content });
+      await importNoteFile({ filename: file.name, content }, expectedUserId);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.response?.data?.message || err.message || 'Could not import file');
+      setActionError(getErrorMessage(err, 'Could not import file'));
     } finally {
       e.target.value = '';
     }
@@ -166,7 +184,7 @@ const DashboardPage = () => {
       setNoteToDelete(null);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.response?.data?.message || err.message || 'Could not delete note');
+      setActionError(getErrorMessage(err, 'Could not delete note'));
     } finally {
       setIsDeleting(false);
     }
@@ -182,7 +200,7 @@ const DashboardPage = () => {
       await togglePin(id, currentPin);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.response?.data?.message || err.message || 'Could not update pin status');
+      setActionError(getErrorMessage(err, 'Could not update pin status'));
     }
   };
 
@@ -197,7 +215,7 @@ const DashboardPage = () => {
       await toggleFavorite(id, currentFav);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
-      setActionError(err.response?.data?.message || err.message || 'Could not update favorite status');
+      setActionError(getErrorMessage(err, 'Could not update favorite status'));
     }
   };
 
@@ -244,6 +262,7 @@ const DashboardPage = () => {
           <Button
             onClick={() => {
               setFormError('');
+              setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
             }}
           >
@@ -312,6 +331,7 @@ const DashboardPage = () => {
             onNoteClick={(id) => navigate(`/notes/${id}`)}
             onCreateNote={() => {
               setFormError('');
+              setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
             }}
           />

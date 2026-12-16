@@ -11,6 +11,7 @@ import api from './api';
  * @property {string} tags
  * @property {number} is_pinned
  * @property {number} is_favorite
+ * @property {number} revision
  * @property {string} created_at
  * @property {string} updated_at
  */
@@ -46,7 +47,7 @@ import api from './api';
  */
 
 /**
- * @typedef {Partial<CreateNoteRequest>} UpdateNoteRequest
+ * @typedef {Partial<CreateNoteRequest> & { expected_revision?: number }} UpdateNoteRequest
  */
 
 /**
@@ -78,16 +79,19 @@ export const getNoteById = (id) => api.get(`/notes/${id}`);
 
 /**
  * @param {CreateNoteRequest} data
+ * @param {number | string} [expectedUserId]
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const createNote = (data) => api.post('/notes', data);
+export const createNote = (data, expectedUserId) => expectedUserId === undefined
+  ? api.post('/notes', data)
+  : api.post('/v2/notes', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });
 
 /**
  * @param {number | string} id
  * @param {UpdateNoteRequest} data
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const updateNote = (id, data) => api.put(`/notes/${id}`, data);
+export const updateNote = (id, data) => api.put(`/v2/notes/${id}`, data);
 
 /**
  * @param {number | string} id
@@ -105,6 +109,9 @@ export const exportNote = (id, format = 'txt') =>
 
 /**
  * @param {ImportNoteRequest} data
+ * @param {number | string} [expectedUserId]
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const importNote = (data) => api.post('/notes/import', data);
+export const importNote = (data, expectedUserId) => expectedUserId === undefined
+  ? api.post('/notes/import', data)
+  : api.post('/v2/notes/import', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });
