@@ -245,6 +245,7 @@ async function update(id, userId, fields, expectedRevision) {
       'is_pinned',
       'is_favorite',
     ];
+    /** @type {string[]} */
     const setClauses = [];
     /** @type {Array<import('mysql2').ExecuteValues>} */
     const params = [];
@@ -373,6 +374,28 @@ async function ensureNotesSchemaColumns() {
             throw err;
           }
         }
+      }
+    }
+
+    const [triggers] = await query(
+      `SELECT TRIGGER_NAME
+       FROM INFORMATION_SCHEMA.TRIGGERS
+       WHERE TRIGGER_SCHEMA = DATABASE()
+         AND EVENT_OBJECT_TABLE = 'notes'
+         AND TRIGGER_NAME = 'notes_revision_guard'`,
+      []
+    );
+    if (/** @type {Array<{ TRIGGER_NAME: string }>} */ (triggers).length === 0) {
+      try {
+        await query(
+          `CREATE TRIGGER notes_revision_guard BEFORE UPDATE ON notes
+           FOR EACH ROW SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision)`,
+          []
+        );
+      } catch (err) {
+        /** @type {{ code?: string }} */
+        const dbErr = err && typeof err === 'object' ? err : {};
+        if (dbErr.code !== 'ER_TRG_ALREADY_EXISTS') throw err;
       }
     }
   } catch (err) {

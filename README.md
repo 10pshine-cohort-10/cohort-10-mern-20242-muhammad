@@ -137,7 +137,7 @@ notes-app/
 ## 5. Installation Instructions & MySQL Configuration
 
 ### Prerequisites
-- **Node.js** v18+ and **npm** v9+
+- **Node.js** v22.12.0+ and **npm** v9+
 - **MySQL 8.0+** (via XAMPP / local MySQL server on port `3306`, or Docker)
 
 ### Step 1: Database Setup (MySQL)
@@ -244,7 +244,7 @@ The project includes [sonar-project.properties](sonar-project.properties) pre-co
 
 1. **Start SonarQube Server via Docker:**
    ```powershell
-   docker run -d --name sonarqube -p 9000:9000 sonarqube:community
+   docker run -d --name sonarqube -p 127.0.0.1:9000:9000 sonarqube:community
    ```
 2. **Create Project & Generate Token:**
    - Open `http://localhost:9000` in your browser and log in with `admin` / `admin`.

@@ -4,8 +4,6 @@
     "checkJs": true,
     "noEmit": true,
     "strict": true,
-    "noImplicitAny": false,
-    "useUnknownInCatchVariables": false,
     "skipLibCheck": true,
     "target": "ES2022",
     "module": "ESNext",

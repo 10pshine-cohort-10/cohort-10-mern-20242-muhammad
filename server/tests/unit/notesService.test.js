@@ -54,9 +54,13 @@ describe('notesService (Unit Tests with Sinon DB Mocks)', () => {
     });
 
     it('should return note when note.user_id === userId', async () => {
-      sinon.stub(notesModel, 'findById').withArgs(100, userAId).resolves(userANote);
-      const found = await notesService.getNoteById(100, userAId);
-      expect(found).to.deep.equal(userANote);
+      try {
+        sinon.stub(notesModel, 'findById').withArgs(100, userAId).resolves(userANote);
+        const found = await notesService.getNoteById(100, userAId);
+        expect(found).to.deep.equal(userANote);
+      } catch (error) {
+        throw error;
+      }
     });
   });
 

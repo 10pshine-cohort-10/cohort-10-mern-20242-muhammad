@@ -51,112 +51,128 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
     );
 
   it('loads and displays existing note for editing', async () => {
-    notesService.getNoteById.mockResolvedValueOnce({
-      data: { data: { note: existingNote } }
-    });
+    try {
+      notesService.getNoteById.mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      });
 
-    renderNoteDetail();
+      renderNoteDetail();
 
-    await waitFor(() => {
-      expect(notesService.getNoteById).toHaveBeenCalledWith('42');
-      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
-      expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Initial body content</p>');
-    });
+      await waitFor(() => {
+        expect(notesService.getNoteById).toHaveBeenCalledWith('42');
+        expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+        expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Initial body content</p>');
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('updates note title and content and shows success message on save', async () => {
-    notesService.getNoteById.mockResolvedValueOnce({
-      data: { data: { note: existingNote } }
-    });
-    notesService.updateNote.mockResolvedValueOnce({
-      data: {
+    try {
+      notesService.getNoteById.mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      });
+      notesService.updateNote.mockResolvedValueOnce({
         data: {
-          note: {
-            ...existingNote,
-            title: 'Updated Note Title',
-            content: '<p>Updated content</p>',
-            is_pinned: 1,
-            updated_at: '2026-11-14T12:00:00Z'
+          data: {
+            note: {
+              ...existingNote,
+              title: 'Updated Note Title',
+              content: '<p>Updated content</p>',
+              is_pinned: 1,
+              updated_at: '2026-11-14T12:00:00Z'
+            }
           }
         }
-      }
-    });
-
-    renderNoteDetail();
-
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByDisplayValue('Initial Title'), {
-      target: { value: 'Updated Note Title' }
-    });
-    fireEvent.change(screen.getByTestId('mock-detail-editor'), {
-      target: { value: '<p>Updated content</p>' }
-    });
-    fireEvent.click(screen.getByLabelText(/Pinned to top/i));
-
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
-
-    await waitFor(() => {
-      expect(notesService.updateNote).toHaveBeenCalledWith('42', {
-        title: 'Updated Note Title',
-        content: '<p>Updated content</p>',
-        category: '',
-        tags: '',
-        is_pinned: 1,
-        is_favorite: 0
       });
-      expect(screen.getByText('Note saved successfully!')).toBeInTheDocument();
-    });
+
+      renderNoteDetail();
+
+      await waitFor(() => {
+        expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+      });
+
+      fireEvent.change(screen.getByDisplayValue('Initial Title'), {
+        target: { value: 'Updated Note Title' }
+      });
+      fireEvent.change(screen.getByTestId('mock-detail-editor'), {
+        target: { value: '<p>Updated content</p>' }
+      });
+      fireEvent.click(screen.getByLabelText(/Pinned to top/i));
+
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+      await waitFor(() => {
+        expect(notesService.updateNote).toHaveBeenCalledWith('42', {
+          title: 'Updated Note Title',
+          content: '<p>Updated content</p>',
+          category: '',
+          tags: '',
+          is_pinned: 1,
+          is_favorite: 0
+        });
+        expect(screen.getByText('Note saved successfully!')).toBeInTheDocument();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('displays error message when saving edited note fails', async () => {
-    notesService.getNoteById.mockResolvedValueOnce({
-      data: { data: { note: existingNote } }
-    });
-    notesService.updateNote.mockRejectedValueOnce({
-      response: { data: { message: 'Failed to update note on server' } }
-    });
+    try {
+      notesService.getNoteById.mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      });
+      notesService.updateNote.mockRejectedValueOnce({
+        response: { data: { message: 'Failed to update note on server' } }
+      });
 
-    renderNoteDetail();
+      renderNoteDetail();
 
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+      });
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Failed to update note on server')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByText('Failed to update note on server')).toBeInTheDocument();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('opens confirmation dialog and deletes note when Confirm Delete is clicked', async () => {
-    notesService.getNoteById.mockResolvedValueOnce({
-      data: { data: { note: existingNote } }
-    });
-    notesService.deleteNote.mockResolvedValueOnce({
-      data: { success: true }
-    });
+    try {
+      notesService.getNoteById.mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      });
+      notesService.deleteNote.mockResolvedValueOnce({
+        data: { success: true }
+      });
 
-    renderNoteDetail();
+      renderNoteDetail();
 
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+      });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
 
-    expect(
-      screen.getByText(/Are you sure you want to permanently delete this note\?/i)
-    ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Are you sure you want to permanently delete this note\?/i)
+      ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Delete/i }));
 
-    await waitFor(() => {
-      expect(notesService.deleteNote).toHaveBeenCalledWith('42');
-      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
-    });
+      await waitFor(() => {
+        expect(notesService.deleteNote).toHaveBeenCalledWith('42');
+        expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 });

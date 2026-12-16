@@ -40,134 +40,162 @@ describe('ProfilePage Component', () => {
   });
 
   it('shows error if changing email without current password', async () => {
-    renderProfilePage();
-    const emailInput = screen.getByDisplayValue('farhan@example.com');
-    fireEvent.change(emailInput, { target: { value: 'newemail@example.com' } });
+    try {
+      renderProfilePage();
+      const emailInput = screen.getByDisplayValue('farhan@example.com');
+      fireEvent.change(emailInput, { target: { value: 'newemail@example.com' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
 
-    const errors = await screen.findAllByText(
-      /Please enter your current password to change your email address/i
-    );
-    expect(errors.length).toBeGreaterThanOrEqual(1);
-    expect(authService.updateProfile).not.toHaveBeenCalled();
+      const errors = await screen.findAllByText(
+        /Please enter your current password to change your email address/i
+      );
+      expect(errors.length).toBeGreaterThanOrEqual(1);
+      expect(authService.updateProfile).not.toHaveBeenCalled();
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('updates profile successfully when username is changed', async () => {
-    const updatedUser = { id: 1, username: 'FarhanUpdated', email: 'farhan@example.com' };
-    authService.updateProfile.mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: { user: updatedUser },
-      },
-    });
+    try {
+      const updatedUser = { id: 1, username: 'FarhanUpdated', email: 'farhan@example.com' };
+      authService.updateProfile.mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: { user: updatedUser },
+        },
+      });
 
-    renderProfilePage();
-    const usernameInput = screen.getByDisplayValue('Farhan');
-    fireEvent.change(usernameInput, { target: { value: 'FarhanUpdated' } });
+      renderProfilePage();
+      const usernameInput = screen.getByDisplayValue('Farhan');
+      fireEvent.change(usernameInput, { target: { value: 'FarhanUpdated' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Profile updated successfully!')).toBeInTheDocument();
-    });
-    expect(mockSetUser).toHaveBeenCalledWith(updatedUser);
+      await waitFor(() => {
+        expect(screen.getByText('Profile updated successfully!')).toBeInTheDocument();
+      });
+      expect(mockSetUser).toHaveBeenCalledWith(updatedUser);
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('displays API error message if profile update fails', async () => {
-    authService.updateProfile.mockRejectedValueOnce({
-      response: { data: { message: 'Username already taken' } },
-    });
+    try {
+      authService.updateProfile.mockRejectedValueOnce({
+        response: { data: { message: 'Username already taken' } },
+      });
 
-    renderProfilePage();
-    const usernameInput = screen.getByDisplayValue('Farhan');
-    fireEvent.change(usernameInput, { target: { value: 'TakenUser' } });
+      renderProfilePage();
+      const usernameInput = screen.getByDisplayValue('Farhan');
+      fireEvent.change(usernameInput, { target: { value: 'TakenUser' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Username already taken')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByText('Username already taken')).toBeInTheDocument();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('validates minimum 8 characters for new password', async () => {
-    renderProfilePage();
-    const currentPassInput = screen.getByLabelText(/^Current Password$/i);
-    const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
-    const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
+    try {
+      renderProfilePage();
+      const currentPassInput = screen.getByLabelText(/^Current Password$/i);
+      const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
+      const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
 
-    fireEvent.change(currentPassInput, { target: { value: 'CurrentPass123' } });
-    fireEvent.change(newPassInput, { target: { value: 'short' } });
-    fireEvent.change(confirmPassInput, { target: { value: 'short' } });
+      fireEvent.change(currentPassInput, { target: { value: 'CurrentPass123' } });
+      fireEvent.change(newPassInput, { target: { value: 'short' } });
+      fireEvent.change(confirmPassInput, { target: { value: 'short' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
 
-    expect(
-      await screen.findByText('New password must be at least 8 characters long')
-    ).toBeInTheDocument();
-    expect(authService.changePassword).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText('New password must be at least 8 characters long')
+      ).toBeInTheDocument();
+      expect(authService.changePassword).not.toHaveBeenCalled();
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('validates password confirmation match', async () => {
-    renderProfilePage();
-    const currentPassInput = screen.getByLabelText(/^Current Password$/i);
-    const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
-    const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
+    try {
+      renderProfilePage();
+      const currentPassInput = screen.getByLabelText(/^Current Password$/i);
+      const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
+      const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
 
-    fireEvent.change(currentPassInput, { target: { value: 'CurrentPass123' } });
-    fireEvent.change(newPassInput, { target: { value: 'ValidPassword123' } });
-    fireEvent.change(confirmPassInput, { target: { value: 'DifferentPassword123' } });
+      fireEvent.change(currentPassInput, { target: { value: 'CurrentPass123' } });
+      fireEvent.change(newPassInput, { target: { value: 'ValidPassword123' } });
+      fireEvent.change(confirmPassInput, { target: { value: 'DifferentPassword123' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
 
-    const errors = await screen.findAllByText('Passwords do not match');
-    expect(errors.length).toBeGreaterThanOrEqual(1);
-    expect(authService.changePassword).not.toHaveBeenCalled();
+      const errors = await screen.findAllByText('Passwords do not match');
+      expect(errors.length).toBeGreaterThanOrEqual(1);
+      expect(authService.changePassword).not.toHaveBeenCalled();
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('successfully changes password when inputs are valid', async () => {
-    authService.changePassword.mockResolvedValueOnce({
-      data: { success: true },
-    });
+    try {
+      authService.changePassword.mockResolvedValueOnce({
+        data: { success: true },
+      });
 
-    renderProfilePage();
-    const currentPassInput = screen.getByLabelText(/^Current Password$/i);
-    const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
-    const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
+      renderProfilePage();
+      const currentPassInput = screen.getByLabelText(/^Current Password$/i);
+      const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
+      const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
 
-    fireEvent.change(currentPassInput, { target: { value: 'OldPassword123' } });
-    fireEvent.change(newPassInput, { target: { value: 'NewPassword123' } });
-    fireEvent.change(confirmPassInput, { target: { value: 'NewPassword123' } });
+      fireEvent.change(currentPassInput, { target: { value: 'OldPassword123' } });
+      fireEvent.change(newPassInput, { target: { value: 'NewPassword123' } });
+      fireEvent.change(confirmPassInput, { target: { value: 'NewPassword123' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Password changed successfully!')).toBeInTheDocument();
-    });
-    expect(authService.changePassword).toHaveBeenCalledWith({
-      currentPassword: 'OldPassword123',
-      newPassword: 'NewPassword123',
-    });
+      await waitFor(() => {
+        expect(screen.getByText('Password changed successfully!')).toBeInTheDocument();
+      });
+      expect(authService.changePassword).toHaveBeenCalledWith({
+        currentPassword: 'OldPassword123',
+        newPassword: 'NewPassword123',
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('displays API error message if changing password fails', async () => {
-    authService.changePassword.mockRejectedValueOnce({
-      response: { data: { message: 'Current password is incorrect' } },
-    });
+    try {
+      authService.changePassword.mockRejectedValueOnce({
+        response: { data: { message: 'Current password is incorrect' } },
+      });
 
-    renderProfilePage();
-    const currentPassInput = screen.getByLabelText(/^Current Password$/i);
-    const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
-    const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
+      renderProfilePage();
+      const currentPassInput = screen.getByLabelText(/^Current Password$/i);
+      const newPassInput = screen.getByLabelText(/New Password \(min 8 chars\)/i);
+      const confirmPassInput = screen.getByLabelText(/Confirm New Password/i);
 
-    fireEvent.change(currentPassInput, { target: { value: 'WrongPass' } });
-    fireEvent.change(newPassInput, { target: { value: 'NewPassword123' } });
-    fireEvent.change(confirmPassInput, { target: { value: 'NewPassword123' } });
+      fireEvent.change(currentPassInput, { target: { value: 'WrongPass' } });
+      fireEvent.change(newPassInput, { target: { value: 'NewPassword123' } });
+      fireEvent.change(confirmPassInput, { target: { value: 'NewPassword123' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Current password is incorrect')).toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(screen.getByText('Current password is incorrect')).toBeInTheDocument();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 });

@@ -215,6 +215,12 @@ async function exportNote(req, res, next) {
  */
 async function importNote(req, res, next) {
   try {
+    const expectedUserHeader = req.headers?.['x-expected-user-id'];
+    const expectedUserId = Number(expectedUserHeader);
+    if (expectedUserHeader !== undefined &&
+        (!Number.isSafeInteger(expectedUserId) || expectedUserId !== req.user.userId)) {
+      throw new AppError('The signed-in account changed. Reload before importing this note.', 409, 'ACCOUNT_CHANGED');
+    }
     const { filename, content } = req.body;
     const note = await notesService.importNote(req.user.userId, { filename, content });
     logger.info({ event: 'note.imported', userId: req.user.userId, noteId: note.id }, 'Note imported successfully');

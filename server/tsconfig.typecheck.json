@@ -4,8 +4,6 @@
     "checkJs": true,
     "noEmit": true,
     "strict": true,
-    "noImplicitAny": false,
-    "useUnknownInCatchVariables": false,
     "skipLibCheck": true,
     "target": "ES2022",
     "module": "CommonJS",
@@ -15,6 +13,8 @@
   },
   "files": [
     "src/types/express.d.ts",
+    "src/types/external.d.ts",
+    "src/middleware/authMiddleware.js",
     "src/middleware/validateMiddleware.js",
     "src/routes/notesRoutes.js",
     "src/controllers/notesController.js",

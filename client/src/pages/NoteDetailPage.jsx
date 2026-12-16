@@ -7,7 +7,7 @@ import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
-import { formatDate } from '../utils/helpers';
+import { formatDate, getErrorMessage } from '../utils/helpers';
 
 /**
  * @typedef {import('../services/notesService').NoteItem} NoteItem
@@ -78,7 +78,7 @@ const NoteDetailPage = () => {
         }
       } catch (err) {
         if (ignore) return;
-        setLoadError(err.response?.data?.message || err.message || 'Failed to load note');
+        setLoadError(getErrorMessage(err, 'Failed to load note'));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -172,7 +172,7 @@ const NoteDetailPage = () => {
         window.URL.revokeObjectURL(url);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to export note');
+      setError(getErrorMessage(err, 'Failed to export note'));
     }
   };
 
@@ -183,7 +183,7 @@ const NoteDetailPage = () => {
       setConfirmDeleteOpen(false);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to delete note');
+      setError(getErrorMessage(err, 'Failed to delete note'));
       setDeleting(false);
       setConfirmDeleteOpen(false);
     }

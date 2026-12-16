@@ -109,6 +109,9 @@ export const exportNote = (id, format = 'txt') =>
 
 /**
  * @param {ImportNoteRequest} data
+ * @param {number | string} [expectedUserId]
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const importNote = (data) => api.post('/notes/import', data);
+export const importNote = (data, expectedUserId) => expectedUserId === undefined
+  ? api.post('/notes/import', data)
+  : api.post('/notes/import', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });

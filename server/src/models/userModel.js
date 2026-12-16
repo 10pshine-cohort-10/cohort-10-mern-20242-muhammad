@@ -29,7 +29,8 @@ async function findByEmail(email) {
       'SELECT id, name, username, email, password_hash, created_at, updated_at FROM users WHERE email = ? LIMIT 1',
       [email]
     );
-    return rows[0] || null;
+    const users = /** @type {UserCredentialRow[]} */ (/** @type {unknown} */ (rows));
+    return users[0] || null;
   } catch (err) {
     throw err;
   }
@@ -46,7 +47,8 @@ async function findByUsername(username) {
       'SELECT id, name, username, email FROM users WHERE username = ? LIMIT 1',
       [username]
     );
-    return rows[0] || null;
+    const users = /** @type {UserSummaryRow[]} */ (/** @type {unknown} */ (rows));
+    return users[0] || null;
   } catch (err) {
     throw err;
   }
@@ -63,7 +65,8 @@ async function findById(id) {
       'SELECT id, name, username, email, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
       [id]
     );
-    return rows[0] || null;
+    const users = /** @type {UserRow[]} */ (/** @type {unknown} */ (rows));
+    return users[0] || null;
   } catch (err) {
     throw err;
   }
@@ -80,7 +83,8 @@ async function findByIdWithPassword(id) {
       'SELECT id, name, username, email, password_hash, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
       [id]
     );
-    return rows[0] || null;
+    const users = /** @type {UserCredentialRow[]} */ (/** @type {unknown} */ (rows));
+    return users[0] || null;
   } catch (err) {
     throw err;
   }
