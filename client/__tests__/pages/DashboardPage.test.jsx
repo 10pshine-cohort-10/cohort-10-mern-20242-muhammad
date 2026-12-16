@@ -3,10 +3,12 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import DashboardPage from '../../src/pages/DashboardPage';
 import * as useNotesHook from '../../src/hooks/useNotes';
+import * as useAuthHook from '../../src/hooks/useAuth';
 
 /** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
 
 jest.mock('../../src/hooks/useNotes');
+jest.mock('../../src/hooks/useAuth');
 jest.mock(
   '../../src/components/notes/NoteEditor',
   () =>
@@ -55,6 +57,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
    * @returns {void}
    */
   const setupHook = (overrides = {}) => {
+    jest.spyOn(useAuthHook, 'useAuth').mockReturnValue({ user: { id: 1 } });
     jest.spyOn(useNotesHook, 'useNotes').mockReturnValue(/** @type {any} */ ({
       notes: [],
       loading: false,
@@ -139,7 +142,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
         title: 'Sprint Retro',
         content: '<p>Action items</p>',
         is_pinned: 1
-      });
+      }, 1);
       expect(mockFetchNotes).toHaveBeenCalled();
     });
   });
