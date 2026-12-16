@@ -108,12 +108,12 @@ export const useNotes = () => {
   };
 
   /** @param {number | string} id @param {boolean | number} currentPinStatus */
-  const togglePin = async (id, currentPinStatus) => {
+  const togglePin = (id, currentPinStatus) => {
     return updateNote(id, { is_pinned: currentPinStatus ? 0 : 1 });
   };
 
   /** @param {number | string} id @param {boolean | number} currentFavoriteStatus */
-  const toggleFavorite = async (id, currentFavoriteStatus) => {
+  const toggleFavorite = (id, currentFavoriteStatus) => {
     return updateNote(id, { is_favorite: currentFavoriteStatus ? 0 : 1 });
   };
 

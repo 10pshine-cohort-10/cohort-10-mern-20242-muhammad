@@ -49,6 +49,7 @@ export const AuthProvider = ({ children }) => {
   const setUser = useCallback((/** @type {AuthUser | null} */ nextUser) => {
     startupSupersededRef.current = true;
     setUserState(nextUser);
+    if (nextUser) setAuthError(null);
     setLoading(false);
   }, []);
 

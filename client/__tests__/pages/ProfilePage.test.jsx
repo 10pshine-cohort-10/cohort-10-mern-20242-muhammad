@@ -7,6 +7,12 @@ import AuthContext from '../../src/context/AuthContext';
 
 jest.mock('../../src/services/authService');
 
+/** @typedef {Awaited<ReturnType<typeof authService.updateProfile>>} UpdateProfileResponse */
+/** @typedef {Awaited<ReturnType<typeof authService.changePassword>>} ChangePasswordResponse */
+/** @typedef {Error & { response: { data: { message: string } } }} ServiceRejection */
+/** @type {jest.Mocked<typeof authService>} */
+const mockedAuthService = /** @type {unknown} */ (authService);
+
 describe('ProfilePage Component', () => {
   const mockUser = { id: 1, username: 'Farhan', email: 'farhan@example.com' };
   const mockSetUser = jest.fn();
@@ -60,12 +66,14 @@ describe('ProfilePage Component', () => {
   it('updates profile successfully when username is changed', async () => {
     try {
       const updatedUser = { id: 1, username: 'FarhanUpdated', email: 'farhan@example.com' };
-      authService.updateProfile.mockResolvedValueOnce({
+      /** @type {UpdateProfileResponse} */
+      const updateResponse = /** @type {unknown} */ ({
         data: {
           success: true,
           data: { user: updatedUser },
         },
       });
+      mockedAuthService.updateProfile.mockResolvedValueOnce(updateResponse);
 
       renderProfilePage();
       const usernameInput = screen.getByDisplayValue('Farhan');
@@ -84,9 +92,11 @@ describe('ProfilePage Component', () => {
 
   it('displays API error message if profile update fails', async () => {
     try {
-      authService.updateProfile.mockRejectedValueOnce({
+      /** @type {ServiceRejection} */
+      const profileError = Object.assign(new Error('Username already taken'), {
         response: { data: { message: 'Username already taken' } },
       });
+      mockedAuthService.updateProfile.mockRejectedValueOnce(profileError);
 
       renderProfilePage();
       const usernameInput = screen.getByDisplayValue('Farhan');
@@ -147,9 +157,11 @@ describe('ProfilePage Component', () => {
 
   it('successfully changes password when inputs are valid', async () => {
     try {
-      authService.changePassword.mockResolvedValueOnce({
+      /** @type {ChangePasswordResponse} */
+      const passwordResponse = /** @type {unknown} */ ({
         data: { success: true },
       });
+      mockedAuthService.changePassword.mockResolvedValueOnce(passwordResponse);
 
       renderProfilePage();
       const currentPassInput = screen.getByLabelText(/^Current Password$/i);
@@ -176,9 +188,11 @@ describe('ProfilePage Component', () => {
 
   it('displays API error message if changing password fails', async () => {
     try {
-      authService.changePassword.mockRejectedValueOnce({
+      /** @type {ServiceRejection} */
+      const passwordError = Object.assign(new Error('Current password is incorrect'), {
         response: { data: { message: 'Current password is incorrect' } },
       });
+      mockedAuthService.changePassword.mockRejectedValueOnce(passwordError);
 
       renderProfilePage();
       const currentPassInput = screen.getByLabelText(/^Current Password$/i);

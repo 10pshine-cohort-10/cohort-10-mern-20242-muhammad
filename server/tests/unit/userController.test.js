@@ -285,14 +285,19 @@ describe('userController (Unit Tests)', () => {
         sinon.stub(userModel, 'findByUsername').resolves(null);
         sinon.stub(authService, 'verifyPassword').resolves(true);
         sinon.stub(authService, 'hashPassword').resolves('newhashed');
-        const fakeConn = /** @type {any} */ ({ execute: sinon.stub().resolves() });
-      sinon.stub(db, 'transaction').callsFake(async (cb) => {
-        try {
-          return await cb(fakeConn);
-        } catch (error) {
-          throw error;
-        }
-      });
+        /** @typedef {{ execute: import('sinon').SinonStub }} TestConnectionDouble */
+        /** @type {TestConnectionDouble} */
+        const fakeConn = { execute: sinon.stub().resolves() };
+        sinon.stub(db, 'transaction').callsFake(
+          /**
+           * @param {(connection: import('mysql2/promise').PoolConnection) => Promise<unknown>} callback
+           * @returns {Promise<unknown>}
+           */
+          async (callback) =>
+            callback(/** @type {import('mysql2/promise').PoolConnection} */ (
+              /** @type {unknown} */ (fakeConn)
+            ))
+        );
         const updatePasswordStub = sinon.stub(userModel, 'updatePassword').resolves();
         const updateProfileStub = sinon.stub(userModel, 'updateProfile').resolves();
         sinon.stub(userModel, 'findById').resolves({

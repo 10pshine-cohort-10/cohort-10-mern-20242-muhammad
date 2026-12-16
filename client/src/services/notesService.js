@@ -84,14 +84,14 @@ export const getNoteById = (id) => api.get(`/notes/${id}`);
  */
 export const createNote = (data, expectedUserId) => expectedUserId === undefined
   ? api.post('/notes', data)
-  : api.post('/notes', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });
+  : api.post('/v2/notes', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });
 
 /**
  * @param {number | string} id
  * @param {UpdateNoteRequest} data
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const updateNote = (id, data) => api.put(`/notes/${id}`, data);
+export const updateNote = (id, data) => api.put(`/v2/notes/${id}`, data);
 
 /**
  * @param {number | string} id
@@ -114,4 +114,4 @@ export const exportNote = (id, format = 'txt') =>
  */
 export const importNote = (data, expectedUserId) => expectedUserId === undefined
   ? api.post('/notes/import', data)
-  : api.post('/notes/import', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });
+  : api.post('/v2/notes/import', data, { headers: { 'X-Expected-User-Id': String(expectedUserId) } });

@@ -387,10 +387,9 @@ async function ensureNotesSchemaColumns() {
     );
     if (/** @type {Array<{ TRIGGER_NAME: string }>} */ (triggers).length === 0) {
       try {
-        await query(
+        await db.queryText(
           `CREATE TRIGGER notes_revision_guard BEFORE UPDATE ON notes
-           FOR EACH ROW SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision)`,
-          []
+           FOR EACH ROW SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision)`
         );
       } catch (err) {
         /** @type {{ code?: string }} */
