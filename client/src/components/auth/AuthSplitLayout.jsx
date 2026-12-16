@@ -5,6 +5,20 @@ import { ShieldCheck, Terminal, FileText } from 'lucide-react';
 import InkwellLogo from '../common/InkwellLogo';
 import ThemeToggle from '../common/ThemeToggle';
 
+/**
+ * @typedef {Object} AuthSplitLayoutProps
+ * @property {'login' | 'register'} [mode]
+ * @property {string} title
+ * @property {string} [subtitle]
+ * @property {string} [bannerMessage]
+ * @property {React.ReactNode} children
+ */
+
+/**
+ * Split-screen layout for authentication pages.
+ * @param {AuthSplitLayoutProps} props
+ * @returns {JSX.Element}
+ */
 const AuthSplitLayout = ({
   mode = 'login',
   title,

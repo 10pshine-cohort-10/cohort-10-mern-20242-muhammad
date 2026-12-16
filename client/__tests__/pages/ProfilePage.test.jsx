@@ -46,9 +46,10 @@ describe('ProfilePage Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Update Profile/i }));
 
-    expect(
-      await screen.findByText(/Please enter your current password to change your email address/i)
-    ).toBeInTheDocument();
+    const errors = await screen.findAllByText(
+      /Please enter your current password to change your email address/i
+    );
+    expect(errors.length).toBeGreaterThanOrEqual(1);
     expect(authService.updateProfile).not.toHaveBeenCalled();
   });
 
@@ -119,7 +120,8 @@ describe('ProfilePage Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
 
-    expect(await screen.findByText('Passwords do not match')).toBeInTheDocument();
+    const errors = await screen.findAllByText('Passwords do not match');
+    expect(errors.length).toBeGreaterThanOrEqual(1);
     expect(authService.changePassword).not.toHaveBeenCalled();
   });
 

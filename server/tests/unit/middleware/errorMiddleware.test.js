@@ -6,7 +6,18 @@ const AppError = require('../../../src/utils/AppError');
 const errorMiddleware = require('../../../src/middleware/errorMiddleware');
 const { JsonWebTokenError } = require('jsonwebtoken');
 
+/**
+ * @typedef {Object} MockErrorResponse
+ * @property {import('sinon').SinonStub} status
+ * @property {import('sinon').SinonStub} json
+ */
+
+/**
+ * Create a mock Express response object for errorMiddleware unit tests.
+ * @returns {MockErrorResponse}
+ */
 function makeResMock() {
+  /** @type {any} */
   const res = {};
   res.status = sinon.stub().returns(res);
   res.json = sinon.stub().returns(res);
@@ -14,7 +25,9 @@ function makeResMock() {
 }
 
 describe('errorMiddleware', () => {
+  /** @type {Partial<import('express').Request>} */
   let req;
+  /** @type {import('sinon').SinonSpy} */
   let next;
 
   beforeEach(() => {

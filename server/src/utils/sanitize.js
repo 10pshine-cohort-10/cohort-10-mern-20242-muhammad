@@ -2,6 +2,7 @@
 
 const sanitizeHtml = require('sanitize-html');
 
+/** @type {Record<string, string>} */
 const HTML_ENTITY_MAP = {
   '&amp;': '&',
   '&lt;': '<',
@@ -32,14 +33,10 @@ function decodeHtmlEntities(str) {
  */
 function sanitizePlainText(text) {
   if (!text) return '';
-  // Strip all HTML tags using sanitize-html
   const stripped = sanitizeHtml(String(text), {
     allowedTags: [],
     allowedAttributes: {},
   });
-  // sanitize-html encodes entities when stripping tags (e.g. R&D → R&amp;D).
-  // Decode them in a single pass so stored plain text contains literal characters,
-  // without decoding characters produced by previous replacements.
   return decodeHtmlEntities(stripped).trim();
 }
 

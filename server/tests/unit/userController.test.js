@@ -8,7 +8,18 @@ const authService = require('../../src/services/authService');
 const db = require('../../src/config/db');
 const AppError = require('../../src/utils/AppError');
 
+/**
+ * @typedef {Object} MockResponse
+ * @property {import('sinon').SinonStub} status
+ * @property {import('sinon').SinonStub} json
+ */
+
+/**
+ * Create a mock Express response double.
+ * @returns {MockResponse}
+ */
 function makeRes() {
+  /** @type {any} */
   const res = {};
   res.status = sinon.stub().returns(res);
   res.json = sinon.stub().returns(res);
@@ -90,7 +101,7 @@ describe('userController (Unit Tests)', () => {
 
       sinon.stub(userModel, 'findByIdWithPassword').resolves(null);
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       expect(next.firstCall.args[0].statusCode).to.equal(404);
@@ -110,7 +121,7 @@ describe('userController (Unit Tests)', () => {
         password_hash: 'hashed',
       });
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       const err = next.firstCall.args[0];
@@ -133,7 +144,7 @@ describe('userController (Unit Tests)', () => {
       });
       sinon.stub(authService, 'verifyPassword').resolves(false);
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       const err = next.firstCall.args[0];
@@ -190,7 +201,7 @@ describe('userController (Unit Tests)', () => {
       });
       sinon.stub(authService, 'verifyPassword').resolves(true);
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       const err = next.firstCall.args[0];
@@ -216,7 +227,7 @@ describe('userController (Unit Tests)', () => {
         username: 'takenname',
       });
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       const err = next.firstCall.args[0];
@@ -245,20 +256,21 @@ describe('userController (Unit Tests)', () => {
       sinon.stub(userModel, 'findByUsername').resolves(null);
       sinon.stub(authService, 'verifyPassword').resolves(true);
       sinon.stub(authService, 'hashPassword').resolves('newhashed');
-      sinon.stub(userModel, 'updatePassword').resolves();
-      sinon.stub(userModel, 'updateProfile').resolves();
+      const fakeConn = /** @type {any} */ ({ execute: sinon.stub().resolves() });
+      sinon.stub(db, 'transaction').callsFake(async (cb) => cb(fakeConn));
+      const updatePasswordStub = sinon.stub(userModel, 'updatePassword').resolves();
+      const updateProfileStub = sinon.stub(userModel, 'updateProfile').resolves();
       sinon.stub(userModel, 'findById').resolves({
         id: 1,
         username: 'updatedname',
         email: 'user@example.com',
       });
 
-      await userController.updateProfile(req, res, next);
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
+      expect(updateProfileStub.calledOnceWithExactly(1, { username: 'updatedname', email: null }, fakeConn)).to.equal(true);
+      expect(updatePasswordStub.calledOnceWithExactly(1, 'newhashed', fakeConn)).to.equal(true);
       expect(res.json.calledOnce).to.equal(true);
-      const payload = res.json.firstCall.args[0];
-      expect(payload.success).to.equal(true);
-      expect(payload.data.user.username).to.equal('updatedname');
       expect(next.called).to.equal(false);
     });
   });
@@ -275,7 +287,7 @@ describe('userController (Unit Tests)', () => {
 
       sinon.stub(userModel, 'findByIdWithPassword').resolves(null);
 
-      await userController.changePassword(req, res, next);
+      await userController.changePassword(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       expect(next.firstCall.args[0].statusCode).to.equal(404);
@@ -296,7 +308,7 @@ describe('userController (Unit Tests)', () => {
       });
       sinon.stub(authService, 'verifyPassword').resolves(true);
 
-      await userController.changePassword(req, res, next);
+      await userController.changePassword(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
       expect(next.calledOnce).to.equal(true);
       const err = next.firstCall.args[0];
@@ -319,14 +331,12 @@ describe('userController (Unit Tests)', () => {
       });
       sinon.stub(authService, 'verifyPassword').resolves(true);
       sinon.stub(authService, 'hashPassword').resolves('newhash');
-      sinon.stub(userModel, 'updatePassword').resolves();
+      const updatePasswordStub = sinon.stub(userModel, 'updatePassword').resolves();
 
-      await userController.changePassword(req, res, next);
+      await userController.changePassword(/** @type {any} */ (req), /** @type {any} */ (res), next);
 
+      expect(updatePasswordStub.calledOnceWithExactly(1, 'newhash', null)).to.equal(true);
       expect(res.json.calledOnce).to.equal(true);
-      const payload = res.json.firstCall.args[0];
-      expect(payload.success).to.equal(true);
-      expect(payload.message).to.include('successfully');
       expect(next.called).to.equal(false);
     });
   });

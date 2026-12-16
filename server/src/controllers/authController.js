@@ -26,6 +26,7 @@ const cookieOptions = {
  * @param {import('express').Request<{}, {}, RegisterRequestBody>} req
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function register(req, res, next) {
   try {
@@ -98,6 +99,10 @@ async function register(req, res, next) {
 
 /**
  * POST /api/auth/login
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function login(req, res, next) {
   try {
@@ -134,6 +139,10 @@ async function login(req, res, next) {
 
 /**
  * POST /api/auth/logout
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function logout(req, res, next) {
   try {
@@ -147,6 +156,10 @@ async function logout(req, res, next) {
 
 /**
  * GET /api/auth/me
+ * @param {import('express').Request & { user?: { userId: number, email: string } }} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function getMe(req, res, next) {
   try {

@@ -1,22 +1,23 @@
 'use strict';
 
 /**
- * Custom Application Operational Error.
+ * Custom application operational error class.
  */
 class AppError extends Error {
   /**
-   * @param {string} message - Error description
-   * @param {number} statusCode - HTTP status code
-   * @param {string} [code] - Optional application error code
+   * @param {string} message
+   * @param {number} statusCode
+   * @param {string} [code='APP_ERROR']
+   * @param {boolean} [isOperational=true]
    */
-  constructor(message, statusCode, code) {
+  constructor(message, statusCode, code = 'APP_ERROR', isOperational = true) {
     super(message);
     /** @type {number} */
     this.statusCode = statusCode;
     /** @type {string} */
-    this.code = code || 'ERROR';
+    this.code = code;
     /** @type {boolean} */
-    this.isOperational = true;
+    this.isOperational = isOperational;
     Error.captureStackTrace(this, this.constructor);
   }
 }

@@ -10,12 +10,8 @@ const SALT_ROUNDS = 12;
  * @param {string} password
  * @returns {Promise<string>}
  */
-async function hashPassword(password) {
-  try {
-    return await bcrypt.hash(password, SALT_ROUNDS);
-  } catch (err) {
-    throw err;
-  }
+function hashPassword(password) {
+  return bcrypt.hash(password, SALT_ROUNDS);
 }
 
 /**
@@ -24,12 +20,8 @@ async function hashPassword(password) {
  * @param {string} hash
  * @returns {Promise<boolean>}
  */
-async function verifyPassword(password, hash) {
-  try {
-    return await bcrypt.compare(password, hash);
-  } catch (err) {
-    throw err;
-  }
+function verifyPassword(password, hash) {
+  return bcrypt.compare(password, hash);
 }
 
 /**

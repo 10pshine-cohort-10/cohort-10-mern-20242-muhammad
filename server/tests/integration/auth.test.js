@@ -5,9 +5,14 @@ const { expect } = require('chai');
 const app = require('../../src/app');
 const { pool } = require('../../src/config/db');
 
+/**
+ * @typedef {{ username: string, email: string, password: string }} AuthTestUser
+ */
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const BASE = '/api/auth';
 
+/** @type {AuthTestUser} */
 const validUser = {
   username: 'testuser',
   email: 'testuser@example.com',
