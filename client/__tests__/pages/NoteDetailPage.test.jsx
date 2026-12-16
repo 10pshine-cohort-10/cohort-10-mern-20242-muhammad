@@ -30,6 +30,7 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
   /** @type {NoteItem} */
   const existingNote = {
     id: 42,
+    revision: 1,
     title: 'Initial Title',
     content: '<p>Initial body content</p>',
     is_pinned: 0,
@@ -81,6 +82,7 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
               title: 'Updated Note Title',
               content: '<p>Updated content</p>',
               is_pinned: 1,
+              revision: 2,
               updated_at: '2026-11-14T12:00:00Z'
             }
           }
@@ -110,9 +112,20 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
           category: '',
           tags: '',
           is_pinned: 1,
-          is_favorite: 0
+          is_favorite: 0,
+          expected_revision: 1
         });
         expect(screen.getByText('Note saved successfully!')).toBeInTheDocument();
+      });
+
+      notesService.updateNote.mockResolvedValueOnce({
+        data: { data: { note: { ...existingNote, revision: 3 } } }
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      await waitFor(() => {
+        expect(notesService.updateNote).toHaveBeenLastCalledWith('42', expect.objectContaining({
+          expected_revision: 2
+        }));
       });
     } catch (error) {
       throw error;
