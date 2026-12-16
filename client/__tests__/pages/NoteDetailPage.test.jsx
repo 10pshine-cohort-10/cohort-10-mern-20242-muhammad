@@ -4,14 +4,21 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import NoteDetailPage from '../../src/pages/NoteDetailPage';
 import * as notesService from '../../src/services/notesService';
 
+/** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
+
 jest.mock('../../src/services/notesService');
-jest.mock('../../src/components/notes/NoteEditor', () => ({ content, onChange }) => (
-  <textarea
-    data-testid="mock-detail-editor"
-    value={content}
-    onChange={(e) => onChange(e.target.value)}
-  />
-));
+jest.mock(
+  '../../src/components/notes/NoteEditor',
+  () =>
+    /** @param {{ content?: string, onChange: (value: string) => void }} props */
+    ({ content, onChange }) => (
+      <textarea
+        data-testid="mock-detail-editor"
+        value={content}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    )
+);
 
 const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({
@@ -20,6 +27,7 @@ jest.mock('react-router-dom', () => ({
 }));
 
 describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
+  /** @type {NoteItem} */
   const existingNote = {
     id: 42,
     title: 'Initial Title',
@@ -94,7 +102,10 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       expect(notesService.updateNote).toHaveBeenCalledWith('42', {
         title: 'Updated Note Title',
         content: '<p>Updated content</p>',
-        is_pinned: 1
+        category: '',
+        tags: '',
+        is_pinned: 1,
+        is_favorite: 0
       });
       expect(screen.getByText('Note saved successfully!')).toBeInTheDocument();
     });

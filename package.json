@@ -10,9 +10,7 @@
     "build:client": "npm run build --prefix client",
     "test:server": "npm test --prefix server",
     "test:client": "npm test --prefix client",
-    "test:all": "npm run test:server && npm run test:client",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down"
+    "test:all": "npm run test:server && npm run test:client"
   },
   "keywords": ["notes", "react", "express", "mysql", "jwt", "tiptap"],
   "author": "",

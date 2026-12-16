@@ -9,6 +9,12 @@ import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
 import { formatDate } from '../utils/helpers';
 
+/**
+ * @typedef {import('../services/notesService').NoteItem} NoteItem
+ * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
+ * @typedef {import('../services/notesService').ExportFormat} ExportFormat
+ */
+
 const NoteDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -21,37 +27,43 @@ const NoteDetailPage = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [revision, setRevision] = useState(null);
-  const [loadedNoteId, setLoadedNoteId] = useState(null);
-  const [failedLoadId, setFailedLoadId] = useState(null);
-  const activeNoteId = useRef(id);
 
   const [loading, setLoading] = useState(true);
+  const [loadedNoteId, setLoadedNoteId] = useState(/** @type {string | null} */ (null));
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  /** @type {React.MutableRefObject<string>} */
+  const activeRouteIdRef = useRef(String(id));
+  activeRouteIdRef.current = String(id);
+  /** @type {React.MutableRefObject<string>} */
+  const latestCategoryRef = useRef(category);
+  latestCategoryRef.current = category;
+  /** @type {React.MutableRefObject<number>} */
+  const latestSaveIdRef = useRef(0);
+
   useEffect(() => {
-    activeNoteId.current = id;
-    let isActive = true;
+    let ignore = false;
+    latestSaveIdRef.current += 1;
+    setSaving(false);
     setLoadedNoteId(null);
-    setFailedLoadId(null);
-    setTitle('');
-    setContent('');
-    setCategory('');
-    setTags('');
-    setIsPinned(false);
-    setIsFavorite(false);
-    setUpdatedAt(null);
+    setLoadError('');
+    setError('');
+    setSuccessMsg('');
     setRevision(null);
+
     const loadNote = async () => {
       try {
         setLoading(true);
-        setError('');
-        const response = await notesService.getNoteById(id);
+        const response = await notesService.getNoteById(/** @type {string} */ (id));
+        if (ignore) return;
+        /** @type {NoteItem | undefined} */
         const note = response?.data?.data?.note;
-        if (isActive && note) {
+        if (note) {
           setTitle(note.title);
           setContent(note.content);
           setCategory(note.category || '');
@@ -60,67 +72,87 @@ const NoteDetailPage = () => {
           setIsFavorite(Boolean(note.is_favorite));
           setUpdatedAt(note.updated_at || note.created_at);
           setRevision(note.revision);
-          setLoadedNoteId(id);
-        } else if (isActive) {
-          setError('Note not found');
-          setFailedLoadId(id);
+          setLoadedNoteId(String(id));
+        } else {
+          setLoadError('Note not found');
         }
       } catch (err) {
-        if (isActive) {
-          setError(err.response?.data?.message || err.message || 'Failed to load note');
-          setFailedLoadId(id);
-        }
+        if (ignore) return;
+        setLoadError(err.response?.data?.message || err.message || 'Failed to load note');
       } finally {
-        if (isActive) setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
 
     loadNote();
-    return () => { isActive = false; };
+    return () => {
+      ignore = true;
+    };
   }, [id]);
 
+  /**
+   * @param {React.FormEvent<HTMLFormElement>} e
+   * @returns {Promise<void>}
+   */
   const handleSave = async (e) => {
     e.preventDefault();
-    if (loadedNoteId !== id || revision === null) return;
+    if (loadedNoteId !== String(id) || revision === null) return;
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
     }
 
+    const savedRouteId = String(id);
+    const saveId = ++latestSaveIdRef.current;
+    const isCurrentSave = () =>
+      activeRouteIdRef.current === savedRouteId && latestSaveIdRef.current === saveId;
+    const submittedCategory = category;
     setSaving(true);
     setError('');
     setSuccessMsg('');
     try {
+      /** @type {UpdateNoteRequest} */
       const payload = {
         title: title.trim(),
         content,
+        category: category.trim(),
+        tags: tags.trim(),
         is_pinned: isPinned ? 1 : 0,
+        is_favorite: isFavorite ? 1 : 0,
         expected_revision: revision,
       };
-      if (category.trim()) payload.category = category.trim();
-      if (tags.trim()) payload.tags = tags.trim();
-      if (isFavorite) payload.is_favorite = 1;
 
-      const response = await notesService.updateNote(id, payload);
+      const response = await notesService.updateNote(/** @type {string} */ (id), payload);
+      if (!isCurrentSave()) return;
+      /** @type {NoteItem | undefined} */
       const updated = response?.data?.data?.note;
-      if (updated && activeNoteId.current === id) {
-        setUpdatedAt(updated.updated_at);
+      if (updated) {
+        setUpdatedAt(updated.updated_at ?? null);
         setRevision(updated.revision);
+        if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
+          setCategory(updated.category);
+        }
       }
-      if (activeNoteId.current === id) {
-        setSuccessMsg('Note saved successfully!');
-        setTimeout(() => setSuccessMsg(''), 3000);
-      }
-    } catch (err) {
-      if (activeNoteId.current === id) setError(err.response?.data?.message || err.message || 'Failed to save note');
+      setSuccessMsg('Note saved successfully!');
+      setTimeout(() => setSuccessMsg(''), 3000);
+    } catch (/** @type {unknown} */ err) {
+      if (!isCurrentSave()) return;
+      const errObj = /** @type {{ response?: { data?: { message?: string } }, message?: string }} */ (err);
+      setError(errObj?.response?.data?.message || errObj?.message || 'Failed to save note');
     } finally {
-      setSaving(false);
+      if (isCurrentSave()) {
+        setSaving(false);
+      }
     }
   };
 
+  /**
+   * @param {ExportFormat} format
+   * @returns {Promise<void>}
+   */
   const handleExport = async (format) => {
     try {
-      const response = await notesService.exportNote(id, format);
+      const response = await notesService.exportNote(/** @type {string} */ (id), format);
       if (typeof window !== 'undefined' && window.URL?.createObjectURL) {
         const blob = new Blob([response.data], {
           type: format === 'pdf' ? 'application/pdf' : 'text/plain;charset=utf-8',
@@ -157,7 +189,7 @@ const NoteDetailPage = () => {
     }
   };
 
-  if (loading || (loadedNoteId !== id && failedLoadId !== id)) {
+  if (loading) {
     return (
       <div className="py-24">
         <Spinner size="lg" />
@@ -165,14 +197,15 @@ const NoteDetailPage = () => {
     );
   }
 
-  if (loadedNoteId !== id) {
+  if (loadError || loadedNoteId !== String(id)) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <p className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">
-          {error || 'This note could not be loaded.'}
-        </p>
-        <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>
-          Back to dashboard
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div role="alert" className="p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm mb-4">
+          {loadError || 'Unable to load note.'}
+        </div>
+        <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+          <ArrowLeft size={16} strokeWidth={1.75} />
+          <span>Back to Dashboard</span>
         </Button>
       </div>
     );
@@ -236,7 +269,7 @@ const NoteDetailPage = () => {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={saving || loadedNoteId !== id}
+            disabled={saving}
           >
             <Save size={15} strokeWidth={1.75} />
             <span>{saving ? 'Saving...' : 'Save Changes'}</span>

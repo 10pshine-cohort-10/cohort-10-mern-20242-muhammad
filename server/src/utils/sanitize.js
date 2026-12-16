@@ -2,6 +2,29 @@
 
 const sanitizeHtml = require('sanitize-html');
 
+/** @type {Record<string, string>} */
+const HTML_ENTITY_MAP = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&nbsp;': ' ',
+};
+
+const HTML_ENTITY_REGEX = /&(?:amp|lt|gt|quot|#39|apos|nbsp);/g;
+
+/**
+ * Decodes HTML entities in a single pass to prevent double-decoding vulnerabilities.
+ * @param {string} str
+ * @returns {string}
+ */
+function decodeHtmlEntities(str) {
+  if (!str) return '';
+  return str.replace(HTML_ENTITY_REGEX, (match) => HTML_ENTITY_MAP[match] || match);
+}
+
 /**
  * Strips all HTML tags and attributes, returning pure plain text.
  * Used for title sanitization and indexing.
@@ -10,10 +33,11 @@ const sanitizeHtml = require('sanitize-html');
  */
 function sanitizePlainText(text) {
   if (!text) return '';
-  return sanitizeHtml(String(text), {
+  const stripped = sanitizeHtml(String(text), {
     allowedTags: [],
     allowedAttributes: {},
-  }).trim();
+  });
+  return decodeHtmlEntities(stripped).trim();
 }
 
 /**
@@ -45,5 +69,5 @@ function sanitizeRichContent(html) {
 module.exports = {
   sanitizePlainText,
   sanitizeRichContent,
+  decodeHtmlEntities,
 };
-

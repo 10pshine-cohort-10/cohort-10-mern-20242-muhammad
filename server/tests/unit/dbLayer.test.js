@@ -13,8 +13,9 @@ describe('Database Access Layer & Models (Unit Tests with Sinon)', () => {
 
   describe('db.query, db.testConnection & db.transaction', () => {
     it('db.query executes parameterized SQL via pool.execute', async () => {
+      /** @type {Array<{ id: number }>} */
       const mockRows = [{ id: 1 }];
-      const execStub = sinon.stub(db.pool, 'execute').resolves([mockRows, []]);
+      const execStub = sinon.stub(db.pool, 'execute').resolves(/** @type {any} */ ([mockRows, []]));
 
       const [rows] = await db.query('SELECT * FROM users WHERE id = ?', [1]);
 
@@ -23,10 +24,12 @@ describe('Database Access Layer & Models (Unit Tests with Sinon)', () => {
     });
 
     it('db.query logs and rethrows database errors', async () => {
+      /** @type {Error & { code?: string }} */
       const dbErr = new Error('Connection lost');
       dbErr.code = 'PROTOCOL_CONNECTION_LOST';
       sinon.stub(db.pool, 'execute').rejects(dbErr);
 
+      /** @type {unknown} */
       let caught;
       try {
         await db.query('SELECT 1', []);

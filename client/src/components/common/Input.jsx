@@ -2,6 +2,22 @@ import React, { useState, useId } from 'react';
 import PropTypes from 'prop-types';
 import { Eye, EyeOff } from 'lucide-react';
 
+/**
+ * @typedef {React.InputHTMLAttributes<HTMLInputElement> & {
+ *   label?: string,
+ *   error?: string,
+ *   hint?: string,
+ *   className?: string,
+ *   id?: string,
+ *   showPasswordToggle?: boolean,
+ * }} InputProps
+ */
+
+/**
+ * Reusable accessible form input with optional label, hint, error, and password toggle.
+ * @param {InputProps} props
+ * @returns {JSX.Element}
+ */
 const Input = ({
   label,
   type = 'text',
@@ -18,6 +34,10 @@ const Input = ({
 
   const isPassword = type === 'password';
   const effectiveType = isPassword && revealPassword ? 'text' : type;
+  const errorId = error ? `${inputId}-error` : undefined;
+  const hintId = hint && !error ? `${inputId}-hint` : undefined;
+  const { 'aria-describedby': callerDescribedBy, ...restProps } = props;
+  const describedBy = [callerDescribedBy, errorId, hintId].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className={`w-full ${className}`}>
@@ -33,6 +53,8 @@ const Input = ({
         <input
           id={inputId}
           type={effectiveType}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={describedBy}
           className={`w-full px-3 py-2 rounded-lg border text-sm transition-colors duration-150 bg-surface text-primary placeholder:text-muted focus:outline-none focus:ring-2 ${
             isPassword && showPasswordToggle ? 'pr-10' : ''
           } ${
@@ -40,7 +62,7 @@ const Input = ({
               ? 'border-danger focus:ring-danger'
               : 'border-subtle focus:border-accent focus:ring-accent'
           }`}
-          {...props}
+          {...restProps}
         />
         {isPassword && showPasswordToggle && (
           <button
@@ -58,10 +80,10 @@ const Input = ({
         )}
       </div>
       {hint && !error && (
-        <p className="mt-1 text-xs text-muted">{hint}</p>
+        <p id={hintId} className="mt-1 text-xs text-muted">{hint}</p>
       )}
       {error && (
-        <p className="mt-1 text-xs font-medium text-danger" role="alert">
+        <p id={errorId} className="mt-1 text-xs font-medium text-danger" role="alert">
           {error}
         </p>
       )}

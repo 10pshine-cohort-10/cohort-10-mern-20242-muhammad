@@ -6,7 +6,9 @@ const { sanitizePlainText, sanitizeRichContent } = require('../../src/utils/sani
 describe('Server-side Sanitization (utils/sanitize.js)', () => {
   describe('sanitizePlainText (Title)', () => {
     it('should strip all HTML tags from title', () => {
+      /** @type {string} */
       const input = '<h1>My Note Title</h1>';
+      /** @type {string} */
       const output = sanitizePlainText(input);
       expect(output).to.equal('My Note Title');
     });
