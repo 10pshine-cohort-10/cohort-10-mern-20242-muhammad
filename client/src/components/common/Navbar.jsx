@@ -8,17 +8,29 @@ import InkwellLogo from './InkwellLogo';
 import ThemeToggle from './ThemeToggle';
 import Button from './Button';
 
+/**
+ * @typedef {Object} NavbarProps
+ * @property {() => void} [onOpenCommandPalette]
+ */
+
+/**
+ * Top navigation bar with command palette trigger, theme toggle, and user menu.
+ * @param {NavbarProps} props
+ * @returns {JSX.Element}
+ */
 const Navbar = ({ onOpenCommandPalette }) => {
   const { user, setUser, isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const [logoutError, setLogoutError] = useState('');
+  const dropdownRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
+    /** @param {MouseEvent} event */
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (dropdownRef.current && !dropdownRef.current.contains(/** @type {Node | null} */ (event.target))) {
         setProfileDropdownOpen(false);
       }
     };
@@ -28,13 +40,13 @@ const Navbar = ({ onOpenCommandPalette }) => {
 
   const handleLogout = async () => {
     setProfileDropdownOpen(false);
+    setLogoutError('');
     try {
       await logout();
-    } catch {
-      // Clear local session regardless
-    } finally {
       setUser(null);
       navigate('/login');
+    } catch {
+      setLogoutError('Sign out could not be confirmed. Please retry or refresh to verify your session.');
     }
   };
 
@@ -47,7 +59,10 @@ const Navbar = ({ onOpenCommandPalette }) => {
         <div className="flex justify-between h-14 items-center">
           {/* Brand Logo */}
           <div className="flex items-center">
-            <Link to={isAuthenticated ? '/dashboard' : '/login'} className="focus:outline-none">
+            <Link
+              to={isAuthenticated ? '/dashboard' : '/login'}
+              className="rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+            >
               <InkwellLogo size="md" />
             </Link>
           </div>
@@ -75,11 +90,10 @@ const Navbar = ({ onOpenCommandPalette }) => {
               <>
                 <Link
                   to="/dashboard"
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    location.pathname === '/dashboard'
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-muted hover:text-primary'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${location.pathname === '/dashboard'
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:text-primary'
+                    }`}
                 >
                   Dashboard
                 </Link>
@@ -166,7 +180,7 @@ const Navbar = ({ onOpenCommandPalette }) => {
             <button
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 rounded-lg text-muted hover:text-primary hover:bg-canvas focus:outline-none"
+              className="p-2 rounded-lg text-muted hover:text-primary hover:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent"
               aria-label="Toggle Menu"
             >
               {menuOpen ? (
@@ -233,6 +247,29 @@ const Navbar = ({ onOpenCommandPalette }) => {
               </Link>
             </>
           )}
+        </div>
+      )}
+      {logoutError && (
+        <div
+          role="alert"
+          className="bg-danger-soft border-t border-danger/20 text-danger px-4 py-2 text-xs flex items-center justify-center gap-3"
+        >
+          <span>{logoutError}</span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="underline font-semibold hover:opacity-80"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => setLogoutError('')}
+            aria-label="Dismiss sign out error"
+            className="opacity-70 hover:opacity-100"
+          >
+            Dismiss
+          </button>
         </div>
       )}
     </header>

@@ -7,6 +7,16 @@ const { protect } = require('../../../src/middleware/authMiddleware');
 const AppError = require('../../../src/utils/AppError');
 const { JsonWebTokenError, TokenExpiredError } = require('jsonwebtoken');
 
+/**
+ * @typedef {Object} MockMiddlewareResponse
+ * @property {import('sinon').SinonStub} status
+ * @property {import('sinon').SinonStub} json
+ */
+
+/**
+ * Create a mock Express response object for authMiddleware unit tests.
+ * @returns {MockMiddlewareResponse}
+ */
 function makeResMock() {
   return {
     status: sinon.stub().returnsThis(),

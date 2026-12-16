@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx"
+  },
+  "files": [
+    "src/components/common/Modal.jsx",
+    "src/context/AuthContext.jsx",
+    "src/hooks/useNotes.js",
+    "src/services/notesService.js",
+    "src/pages/DashboardPage.jsx",
+    "src/pages/NoteDetailPage.jsx",
+    "src/vite-env.d.ts"
+  ]
+}

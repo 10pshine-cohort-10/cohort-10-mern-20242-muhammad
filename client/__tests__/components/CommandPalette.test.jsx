@@ -5,6 +5,18 @@ import CommandPalette from '../../src/components/common/CommandPalette';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 
+/**
+ * @typedef {Object} RenderPaletteProps
+ * @property {boolean} [isOpen]
+ * @property {() => void} [onClose]
+ * @property {Array<import('../../src/services/notesService').NoteItem>} [notes]
+ * @property {() => void} [onNewNote]
+ */
+
+/**
+ * @param {RenderPaletteProps} [props={}]
+ * @returns {ReturnType<typeof render>}
+ */
 const renderPalette = (props = {}) => {
   return render(
     <BrowserRouter>
@@ -30,7 +42,7 @@ describe('CommandPalette Component', () => {
     const input = screen.getByPlaceholderText(/Type a command or search notes\.\.\./i);
     fireEvent.change(input, { target: { value: 'theme' } });
 
-    expect(screen.getByText(/Toggle color theme/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Toggle color theme/i })).toBeInTheDocument();
     expect(screen.queryByText('New note')).not.toBeInTheDocument();
   });
 

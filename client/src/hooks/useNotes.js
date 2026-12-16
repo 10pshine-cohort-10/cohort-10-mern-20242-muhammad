@@ -1,17 +1,51 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import * as notesService from '../services/notesService';
+import { getErrorMessage } from '../utils/helpers';
 
+/**
+ * @typedef {import('../services/notesService').NoteItem} NoteItem
+ * @typedef {import('../services/notesService').PaginationMeta} PaginationMeta
+ * @typedef {import('../services/notesService').NoteListParams} NoteListParams
+ * @typedef {import('../services/notesService').CreateNoteRequest} CreateNoteRequest
+ * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
+ * @typedef {import('../services/notesService').ImportNoteRequest} ImportNoteRequest
+ */
+
+/**
+ * Custom hook for fetching and mutating notes.
+ * @returns {{
+ *   notes: NoteItem[],
+ *   setNotes: React.Dispatch<React.SetStateAction<NoteItem[]>>,
+ *   pagination: PaginationMeta,
+ *   loading: boolean,
+ *   error: string | null,
+ *   clearError: () => void,
+ *   fetchNotes: (params?: NoteListParams) => Promise<NoteItem[]>,
+ *   createNote: (data: CreateNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
+ *   updateNote: (id: number | string, data: UpdateNoteRequest) => Promise<NoteItem | undefined>,
+ *   deleteNote: (id: number | string) => Promise<void>,
+ *   togglePin: (id: number | string, currentPinStatus: boolean | number) => Promise<NoteItem | undefined>,
+ *   toggleFavorite: (id: number | string, currentFavoriteStatus: boolean | number) => Promise<NoteItem | undefined>,
+ *   importNoteFile: (payload: ImportNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
+ * }}
+ */
 export const useNotes = () => {
-  const [notes, setNotes] = useState([]);
+  const [notes, setNotes] = useState(/** @type {NoteItem[]} */ ([]));
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [fetchLoading, setFetchLoading] = useState(false);
+  const [pendingMutations, setPendingMutations] = useState(0);
+  const [error, setError] = useState(/** @type {string | null} */ (null));
+  const latestFetchIdRef = useRef(0);
+  const loading = fetchLoading || pendingMutations > 0;
 
+  /** @param {NoteListParams} [params] */
   const fetchNotes = useCallback(async (params = {}) => {
-    setLoading(true);
+    const requestId = ++latestFetchIdRef.current;
+    setFetchLoading(true);
     setError(null);
     try {
       const response = await notesService.getNotes(params);
+      if (requestId !== latestFetchIdRef.current) return [];
       const data = response?.data?.data?.notes || [];
       if (response?.data?.data?.pagination) {
         setPagination(response.data.data.pagination);
@@ -19,78 +53,80 @@ export const useNotes = () => {
       setNotes(data);
       return data;
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to fetch notes';
-      setError(msg);
+      if (requestId === latestFetchIdRef.current) {
+        setError(getErrorMessage(err, 'Failed to fetch notes'));
+      }
       throw err;
     } finally {
-      setLoading(false);
+      if (requestId === latestFetchIdRef.current) {
+        setFetchLoading(false);
+      }
     }
   }, []);
 
-  const createNote = async (data) => {
-    setLoading(true);
-    setError(null);
+  /** @type {() => void} */
+  const clearError = useCallback(() => setError(null), []);
+
+  /** @param {CreateNoteRequest} data @param {number | string} [expectedUserId] */
+  const createNote = async (data, expectedUserId) => {
+    setPendingMutations((c) => c + 1);
     try {
-      const response = await notesService.createNote(data);
+      const response = expectedUserId === undefined
+        ? await notesService.createNote(data)
+        : await notesService.createNote(data, expectedUserId);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to create note';
-      setError(msg);
-      throw err;
+    } catch (error) {
+      throw error;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
+  /** @param {number | string} id @param {UpdateNoteRequest} data */
   const updateNote = async (id, data) => {
-    setLoading(true);
-    setError(null);
+    setPendingMutations((c) => c + 1);
     try {
       const response = await notesService.updateNote(id, data);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to update note';
-      setError(msg);
-      throw err;
+    } catch (error) {
+      throw error;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
+  /** @param {number | string} id */
   const deleteNote = async (id) => {
-    setLoading(true);
-    setError(null);
+    setPendingMutations((c) => c + 1);
     try {
       await notesService.deleteNote(id);
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to delete note';
-      setError(msg);
-      throw err;
+    } catch (error) {
+      throw error;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
+  /** @param {number | string} id @param {boolean | number} currentPinStatus */
   const togglePin = async (id, currentPinStatus) => {
     return updateNote(id, { is_pinned: currentPinStatus ? 0 : 1 });
   };
 
+  /** @param {number | string} id @param {boolean | number} currentFavoriteStatus */
   const toggleFavorite = async (id, currentFavoriteStatus) => {
     return updateNote(id, { is_favorite: currentFavoriteStatus ? 0 : 1 });
   };
 
-  const importNoteFile = async (payload) => {
-    setLoading(true);
-    setError(null);
+  /** @param {ImportNoteRequest} payload @param {number | string} [expectedUserId] */
+  const importNoteFile = async (payload, expectedUserId) => {
+    setPendingMutations((c) => c + 1);
     try {
-      const response = await notesService.importNote(payload);
+      const response = await notesService.importNote(payload, expectedUserId);
       return response?.data?.data?.note;
-    } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to import note';
-      setError(msg);
-      throw err;
+    } catch (error) {
+      throw error;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
@@ -100,6 +136,7 @@ export const useNotes = () => {
     pagination,
     loading,
     error,
+    clearError,
     fetchNotes,
     createNote,
     updateNote,

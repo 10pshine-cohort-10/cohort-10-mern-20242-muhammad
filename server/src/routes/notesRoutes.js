@@ -5,6 +5,7 @@ const { protect } = require('../middleware/authMiddleware');
 const {
   noteValidation,
   updateNoteValidation,
+  noteListValidation,
   validate,
 } = require('../middleware/validateMiddleware');
 const {
@@ -17,11 +18,12 @@ const {
   importNote,
 } = require('../controllers/notesController');
 
+/** @type {import('express').Router} */
 const router = Router();
 
 router.use(protect);
 
-router.get('/', getAllNotes);
+router.get('/', noteListValidation, validate, getAllNotes);
 router.post('/import', importNote);
 router.post('/', noteValidation, validate, createNote);
 router.get('/:id/export', exportNote);

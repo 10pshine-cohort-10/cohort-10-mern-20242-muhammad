@@ -3,6 +3,17 @@ import PropTypes from 'prop-types';
 import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
+/**
+ * @typedef {Object} ThemeToggleProps
+ * @property {string} [className]
+ * @property {boolean} [showLabel]
+ */
+
+/**
+ * Button to toggle between light and dark color themes.
+ * @param {ThemeToggleProps} props
+ * @returns {JSX.Element}
+ */
 const ThemeToggle = ({ className = '', showLabel = false }) => {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';

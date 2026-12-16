@@ -5,6 +5,14 @@ const sinon = require('sinon');
 const jwt = require('jsonwebtoken');
 const authService = require('../../src/services/authService');
 
+/**
+ * @typedef {{ userId: number, email: string }} TokenPayload
+ */
+
+/**
+ * @typedef {TokenPayload & { iat?: number, exp?: number }} DecodedToken
+ */
+
 // Ensure JWT_SECRET is set for tests
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key';
 
@@ -16,6 +24,7 @@ describe('authService', () => {
   // ─── hashPassword ────────────────────────────────────────────────────────────
   describe('hashPassword', () => {
     it('should return a string', async () => {
+      /** @type {string} */
       const hash = await authService.hashPassword('password123');
       expect(hash).to.be.a('string');
     });

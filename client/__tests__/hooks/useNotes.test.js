@@ -2,6 +2,8 @@ import { renderHook, act } from '@testing-library/react';
 import { useNotes } from '../../src/hooks/useNotes';
 import * as notesService from '../../src/services/notesService';
 
+/** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
+
 jest.mock('../../src/services/notesService');
 
 describe('useNotes hook', () => {
@@ -10,6 +12,7 @@ describe('useNotes hook', () => {
   });
 
   it('fetches notes and updates state', async () => {
+    /** @type {NoteItem[]} */
     const mockNotes = [
       { id: 1, title: 'Note 1', content: 'Content 1', is_pinned: 0 }
     ];

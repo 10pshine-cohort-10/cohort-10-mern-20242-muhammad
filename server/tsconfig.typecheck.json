@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "esModuleInterop": true,
+    "types": ["node"]
+  },
+  "files": [
+    "src/types/express.d.ts",
+    "src/types/external.d.ts",
+    "src/middleware/authMiddleware.js",
+    "src/middleware/validateMiddleware.js",
+    "src/routes/notesRoutes.js",
+    "src/controllers/notesController.js",
+    "src/models/notesModel.js",
+    "src/models/userModel.js",
+    "src/services/notesService.js",
+    "src/controllers/userController.js"
+  ]
+}

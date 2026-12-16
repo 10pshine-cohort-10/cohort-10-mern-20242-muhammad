@@ -10,15 +10,15 @@ export default {
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       colors: {
-        canvas: 'var(--bg)',
+        canvas: 'rgb(var(--bg-channels) / <alpha-value>)',
         surface: 'var(--surface)',
         subtle: 'var(--border)',
         primary: 'var(--text)',
         muted: 'var(--muted)',
-        accent: 'var(--accent)',
+        accent: 'rgb(var(--accent-channels) / <alpha-value>)',
         'accent-fg': 'var(--accent-fg)',
         'accent-soft': 'var(--accent-soft)',
-        danger: 'var(--danger)',
+        danger: 'rgb(var(--danger-channels) / <alpha-value>)',
         'danger-soft': 'var(--danger-soft)',
       },
       boxShadow: {

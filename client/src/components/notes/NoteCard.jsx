@@ -1,8 +1,27 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 import { Pin, Star, Trash2 } from 'lucide-react';
 import { formatDate, truncateText } from '../../utils/helpers';
 
+/**
+ * @typedef {import('../../services/notesService').NoteItem} NoteItem
+ */
+
+/**
+ * @typedef {Object} NoteCardProps
+ * @property {NoteItem} note
+ * @property {(id: number | string) => void} [onDelete]
+ * @property {(id: number | string, isPinned: boolean) => void} [onPin]
+ * @property {(id: number | string, isFavorite: boolean) => void} [onFavorite]
+ * @property {React.MouseEventHandler<HTMLElement>} [onClick]
+ */
+
+/**
+ * Note summary card with pin, favorite, delete, and navigation actions.
+ * @param {NoteCardProps} props
+ * @returns {JSX.Element}
+ */
 const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
   const isPinned = Boolean(note.is_pinned);
   const isFavorite = Boolean(note.is_favorite);
@@ -14,15 +33,8 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
     : [];
 
   return (
-    <div
-      tabIndex={0}
+    <article
       onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick?.(e);
-        }
-      }}
       className={`group relative flex flex-col justify-between p-5 rounded-xl border bg-surface shadow-card hover:border-accent hover:-translate-y-0.5 transition-all duration-150 cursor-pointer ${
         isPinned ? 'border-accent/50' : 'border-subtle'
       }`}
@@ -30,7 +42,13 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
       <div>
         <div className="flex items-start justify-between gap-2 mb-2">
           <h4 className="font-display text-base font-semibold text-primary group-hover:text-accent transition-colors duration-150 line-clamp-1">
-            {note.title}
+            <Link
+              to={`/notes/${note.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="focus:outline-none focus:underline"
+            >
+              {note.title}
+            </Link>
           </h4>
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -112,7 +130,7 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 

@@ -13,6 +13,15 @@ describe('Authentication UI Behavior & ProtectedRoute', () => {
     jest.clearAllMocks();
   });
 
+  /**
+   * @typedef {import('../../src/context/AuthContext').AuthContextValue} AuthContextValue
+   */
+
+  /**
+   * @param {Partial<AuthContextValue>} authValue
+   * @param {string} [initialEntry='/dashboard']
+   * @returns {ReturnType<typeof render>}
+   */
   const renderWithAuth = (authValue, initialEntry = '/dashboard') => {
     return render(
       <AuthContext.Provider value={authValue}>

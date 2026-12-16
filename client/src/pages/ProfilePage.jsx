@@ -1,22 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, Lock } from 'lucide-react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import { useAuth } from '../hooks/useAuth';
 import * as authService from '../services/authService';
+import { getErrorMessage } from '../utils/helpers';
 
 const ProfilePage = () => {
   const { user, setUser } = useAuth();
+  const isMountedRef = useRef(true);
+  const currentUserIdRef = useRef(user?.id ?? null);
+  currentUserIdRef.current = user?.id ?? null;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [profileCurrentPassword, setProfileCurrentPassword] = useState('');
+  const [profileCurrentPasswordError, setProfileCurrentPasswordError] = useState('');
   const [profileMsg, setProfileMsg] = useState({ text: '', type: '' });
   const [profileLoading, setProfileLoading] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [passwordMsg, setPasswordMsg] = useState({ text: '', type: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
 
@@ -27,16 +40,21 @@ const ProfilePage = () => {
     }
   }, [user]);
 
+  /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setProfileMsg({ text: '', type: '' });
+    setProfileCurrentPasswordError('');
 
     const isEmailChanging = email && email.toLowerCase() !== (user?.email || '').toLowerCase();
     if (isEmailChanging && !profileCurrentPassword) {
-      setProfileMsg({ text: 'Please enter your current password to change your email address', type: 'error' });
+      const msg = 'Please enter your current password to change your email address';
+      setProfileCurrentPasswordError(msg);
+      setProfileMsg({ text: msg, type: 'error' });
       return;
     }
 
+    const submittedUserId = user?.id ?? null;
     setProfileLoading(true);
 
     try {
@@ -49,6 +67,9 @@ const ProfilePage = () => {
       }
 
       const response = await authService.updateProfile(payload);
+      if (!isMountedRef.current || currentUserIdRef.current !== submittedUserId) {
+        return;
+      }
       const updatedUser = response?.data?.data?.user;
       if (updatedUser) {
         setUser(updatedUser);
@@ -56,13 +77,19 @@ const ProfilePage = () => {
       setProfileMsg({ text: 'Profile updated successfully!', type: 'success' });
       setProfileCurrentPassword('');
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to update profile';
+      if (!isMountedRef.current || currentUserIdRef.current !== submittedUserId) {
+        return;
+      }
+      const msg = getErrorMessage(err, 'Failed to update profile');
       setProfileMsg({ text: msg, type: 'error' });
     } finally {
-      setProfileLoading(false);
+      if (isMountedRef.current) {
+        setProfileLoading(false);
+      }
     }
   };
 
+  /** @param {React.FormEvent<HTMLFormElement>} e */
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPasswordMsg({ text: '', type: '' });
@@ -73,19 +100,22 @@ const ProfilePage = () => {
     }
 
     if (newPassword !== confirmPassword) {
+      setConfirmError('Passwords do not match');
       setPasswordMsg({ text: 'Passwords do not match', type: 'error' });
       return;
     }
+    setConfirmError('');
 
     setPasswordLoading(true);
     try {
       await authService.changePassword({ currentPassword, newPassword });
       setPasswordMsg({ text: 'Password changed successfully!', type: 'success' });
+      setConfirmError('');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Failed to change password';
+      const msg = getErrorMessage(err, 'Failed to change password');
       setPasswordMsg({ text: msg, type: 'error' });
     } finally {
       setPasswordLoading(false);
@@ -121,6 +151,8 @@ const ProfilePage = () => {
 
         {profileMsg.text && (
           <div
+            role={profileMsg.type === 'error' ? 'alert' : 'status'}
+            aria-live={profileMsg.type === 'error' ? 'assertive' : 'polite'}
             className={`p-3 rounded-lg text-sm mb-4 border ${
               profileMsg.type === 'success'
                 ? 'bg-accent-soft text-accent border-accent/20'
@@ -136,6 +168,7 @@ const ProfilePage = () => {
             label="Username / Name"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            disabled={profileLoading}
             required
           />
 
@@ -143,7 +176,19 @@ const ProfilePage = () => {
             label="Email Address"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+              const nextEmail = e.target.value;
+              setEmail(nextEmail);
+              if (nextEmail.toLowerCase() === (user?.email || '').toLowerCase()) {
+                setProfileCurrentPasswordError('');
+                setProfileMsg((prev) =>
+                  prev.text === 'Please enter your current password to change your email address'
+                    ? { text: '', type: '' }
+                    : prev
+                );
+              }
+            }}
+            disabled={profileLoading}
             required
           />
 
@@ -152,7 +197,14 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={profileCurrentPassword}
-            onChange={(e) => setProfileCurrentPassword(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+              setProfileCurrentPassword(e.target.value);
+              if (e.target.value) {
+                setProfileCurrentPasswordError('');
+              }
+            }}
+            error={profileCurrentPasswordError}
+            disabled={profileLoading}
           />
 
           <div className="pt-2">
@@ -177,6 +229,8 @@ const ProfilePage = () => {
 
         {passwordMsg.text && (
           <div
+            role={passwordMsg.type === 'error' ? 'alert' : 'status'}
+            aria-live={passwordMsg.type === 'error' ? 'assertive' : 'polite'}
             className={`p-3 rounded-lg text-sm mb-4 border ${
               passwordMsg.type === 'success'
                 ? 'bg-accent-soft text-accent border-accent/20'
@@ -193,7 +247,8 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => setCurrentPassword(e.target.value)}
+            disabled={passwordLoading}
             required
           />
 
@@ -202,7 +257,12 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+              const val = e.target.value;
+              setNewPassword(val);
+              setConfirmError(confirmPassword && val !== confirmPassword ? 'Passwords do not match' : '');
+            }}
+            disabled={passwordLoading}
             required
           />
 
@@ -211,7 +271,17 @@ const ProfilePage = () => {
             type="password"
             placeholder="••••••••"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+              const val = e.target.value;
+              setConfirmPassword(val);
+              if (val && newPassword && val !== newPassword) {
+                setConfirmError('Passwords do not match');
+              } else {
+                setConfirmError('');
+              }
+            }}
+            error={confirmError}
+            disabled={passwordLoading}
             required
           />
 

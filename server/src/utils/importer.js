@@ -49,6 +49,7 @@ function plainTextToHtml(text) {
     .join('');
 }
 
+/** @param {string} content @param {string} fallbackTitle @param {string} fallbackCategory @param {string} fallbackTags */
 function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
   let parsed;
   try {
@@ -78,6 +79,7 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
   };
 }
 
+/** @param {string} content */
 function parseHtmlFile(content) {
   const str = String(content);
   const h1Regex = /<h1[^>]*>([\s\S]*?)<\/h1>/i;
@@ -88,6 +90,7 @@ function parseHtmlFile(content) {
   };
 }
 
+/** @param {string} content */
 function parseTextOrMdFile(content) {
   const str = String(content);
   const firstLine = str.split(/\r?\n/).find((l) => l.trim().length > 0);

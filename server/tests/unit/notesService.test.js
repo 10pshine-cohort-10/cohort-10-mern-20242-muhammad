@@ -9,6 +9,7 @@ const AppError = require('../../src/utils/AppError');
 describe('notesService (Unit Tests with Sinon DB Mocks)', () => {
   const userAId = 10;
   const userBId = 20;
+  /** @type {{ id: number, user_id: number, title: string, content: string, content_text: string, is_pinned: number }} */
   const userANote = {
     id: 100,
     user_id: userAId,
@@ -22,12 +23,14 @@ describe('notesService (Unit Tests with Sinon DB Mocks)', () => {
     sinon.restore();
   });
 
-  // ─── assertOwnership ───────────────────────────────────────────────────────
-  describe('assertOwnership', () => {
-    it('should throw 404 AppError when note is null', () => {
+  // ─── Ownership via getNoteById ──────────────────────────────────────────────
+  describe('ownership enforcement (getNoteById)', () => {
+    it('should throw 404 AppError when note is null', async () => {
+      sinon.stub(notesModel, 'findById').withArgs(100, userAId).resolves(null);
+      /** @type {any} */
       let thrownError;
       try {
-        notesService.assertOwnership(null, userAId);
+        await notesService.getNoteById(100, userAId);
       } catch (err) {
         thrownError = err;
       }
@@ -36,10 +39,12 @@ describe('notesService (Unit Tests with Sinon DB Mocks)', () => {
       expect(thrownError.code).to.equal('NOTE_NOT_FOUND');
     });
 
-    it('should throw 404 AppError when note.user_id !== userId', () => {
+    it('should throw 404 AppError when note.user_id !== userId', async () => {
+      sinon.stub(notesModel, 'findById').withArgs(100, userBId).resolves(null);
+      /** @type {any} */
       let thrownError;
       try {
-        notesService.assertOwnership(userANote, userBId);
+        await notesService.getNoteById(100, userBId);
       } catch (err) {
         thrownError = err;
       }
@@ -48,8 +53,14 @@ describe('notesService (Unit Tests with Sinon DB Mocks)', () => {
       expect(thrownError.code).to.equal('NOTE_NOT_FOUND');
     });
 
-    it('should not throw when note.user_id === userId', () => {
-      expect(() => notesService.assertOwnership(userANote, userAId)).to.not.throw();
+    it('should return note when note.user_id === userId', async () => {
+      try {
+        sinon.stub(notesModel, 'findById').withArgs(100, userAId).resolves(userANote);
+        const found = await notesService.getNoteById(100, userAId);
+        expect(found).to.deep.equal(userANote);
+      } catch (error) {
+        throw error;
+      }
     });
   });
 

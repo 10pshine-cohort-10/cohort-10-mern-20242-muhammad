@@ -2,6 +2,18 @@ import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import SearchBar from '../../src/components/notes/SearchBar';
 
+/**
+ * @typedef {'newest' | 'oldest' | 'created_desc'} SearchSortOption
+ */
+
+/**
+ * @typedef {Object} SearchFilterPayload
+ * @property {string} search
+ * @property {SearchSortOption} sort
+ * @property {'true' | undefined} pinned
+ * @property {'true' | undefined} favorite
+ */
+
 describe('SearchBar Component', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -25,6 +37,7 @@ describe('SearchBar Component', () => {
   });
 
   it('debounces search input and triggers filter update', () => {
+    /** @type {jest.Mock<void, [SearchFilterPayload]>} */
     const handleFilterChange = jest.fn();
     render(<SearchBar onFilterChange={handleFilterChange} />);
 
@@ -70,25 +83,26 @@ describe('SearchBar Component', () => {
   });
 
   it('toggles pinned and favorite filters when filter buttons are clicked', () => {
+    /** @type {jest.Mock<void, [SearchFilterPayload]>} */
     const handleFilterChange = jest.fn();
-    render(<SearchBar onFilterChange={handleFilterChange} />);
+    /** @type {jest.Mock<void, [string]>} */
+    const handleFilterSelect = jest.fn();
+    render(
+      <SearchBar
+        onFilterChange={handleFilterChange}
+        activeFilter="all"
+        onFilterSelect={handleFilterSelect}
+      />
+    );
 
     const pinnedBtn = screen.getByText(/Pinned Only/i);
     fireEvent.click(pinnedBtn);
 
-    expect(handleFilterChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pinned: 'true'
-      })
-    );
+    expect(handleFilterSelect).toHaveBeenCalledWith('pinned');
 
     const favBtn = screen.getByText(/Favorites/i);
     fireEvent.click(favBtn);
 
-    expect(handleFilterChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        favorite: 'true'
-      })
-    );
+    expect(handleFilterSelect).toHaveBeenCalledWith('favorite');
   });
 });
