@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { X } from 'lucide-react';
 
@@ -19,6 +19,7 @@ const FOCUSABLE_SELECTOR =
  * @returns {JSX.Element | null}
  */
 const Modal = ({ isOpen, onClose, title, children }) => {
+  const titleId = useId();
   const dialogRef = useRef(/** @type {HTMLDivElement | null} */(null));
   const previousFocusRef = useRef(/** @type {HTMLElement | null} */(null));
   const onCloseRef = useRef(onClose);
@@ -32,8 +33,10 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 
     previousFocusRef.current = /** @type {HTMLElement | null} */ (document.activeElement);
     const dialogNode = dialogRef.current;
+    const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+    const topmostDialog = openDialogs[openDialogs.length - 1];
 
-    if (dialogNode) {
+    if (dialogNode && topmostDialog === dialogNode) {
       const focusables = dialogNode.querySelectorAll(FOCUSABLE_SELECTOR);
       if (focusables.length > 0) {
         /** @type {HTMLElement} */ (focusables[0]).focus();
@@ -44,17 +47,22 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 
     /** @param {KeyboardEvent} e */
     const handleKeyDown = (e) => {
+      const activeDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      const activeDialog = activeDialogs[activeDialogs.length - 1];
       if (
         e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        activeDialog === dialogNode &&
         onCloseRef.current &&
         (!dialogNode || dialogNode.contains(/** @type {Node | null} */ (e.target)))
       ) {
         e.preventDefault();
+        e.stopPropagation();
         onCloseRef.current();
         return;
       }
 
-      if (e.key === 'Tab' && dialogNode) {
+      if (e.key === 'Tab' && dialogNode && activeDialog === dialogNode) {
         const focusables = Array.from(dialogNode.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
           (el) => !el.hasAttribute('disabled')
         );
@@ -90,11 +98,11 @@ const Modal = ({ isOpen, onClose, title, children }) => {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm transition-opacity duration-150"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
     >
       <div className="w-full max-w-xl rounded-xl border border-subtle bg-surface text-primary shadow-elevated overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-subtle">
-          <h3 id="modal-title" className="font-display text-lg font-semibold text-primary">
+          <h3 id={titleId} className="font-display text-lg font-semibold text-primary">
             {title}
           </h3>
           <button
