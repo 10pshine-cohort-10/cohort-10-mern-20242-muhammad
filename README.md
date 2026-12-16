@@ -141,14 +141,11 @@ notes-app/
 - **MySQL 8.0+** (via XAMPP / local MySQL server on port `3306`, or Docker)
 
 ### Step 1: Database Setup (MySQL)
-Start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
+From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# Using XAMPP MySQL on Windows:
-C:\xampp\mysql\bin\mysql.exe -u root -e "source c:/Users/Farhan/Desktop/10pearls/notes-app/database/schema.sql"
-
-# Or using standard MySQL CLI:
-mysql -u root -p < database/schema.sql
+# Using the MySQL CLI from PowerShell:
+Get-Content database/schema.sql | mysql -u root -p
 ```
 
 ### Step 2: Install Dependencies

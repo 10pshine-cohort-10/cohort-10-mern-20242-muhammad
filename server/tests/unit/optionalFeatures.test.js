@@ -119,28 +119,34 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
   // ─── 3. Real-Time Updates using Socket.IO ──────────────────────────────────
   describe('3. Real-Time Updates (Socket.IO user rooms)', () => {
     it('emits note:created, note:updated, and note:deleted to the owning user room only', async () => {
-      const emitSpy = sinon.spy();
-      const mockIo = {
-        to: sinon.stub().returns({ emit: emitSpy }),
-      };
-      realtime.setIoInstance(mockIo);
+      let unsub10 = () => {};
+      let unsub20 = () => {};
+      try {
+        const emitSpy = sinon.spy();
+        const mockIo = {
+          to: sinon.stub().returns({ emit: emitSpy }),
+        };
+        realtime.setIoInstance(mockIo);
 
-      const user10Events = [];
-      const user20Events = [];
-      const unsub10 = realtime.subscribeUser(10, (ev) => user10Events.push(ev));
-      const unsub20 = realtime.subscribeUser(20, (ev) => user20Events.push(ev));
+        const user10Events = [];
+        const user20Events = [];
+        unsub10 = realtime.subscribeUser(10, (ev) => user10Events.push(ev));
+        unsub20 = realtime.subscribeUser(20, (ev) => user20Events.push(ev));
 
-      sinon.stub(notesModel, 'create').resolves({ id: 501, user_id: 10, title: 'Realtime Note' });
-      await notesService.createNote(10, { title: 'Realtime Note', content: '<p>Live</p>' });
+        sinon.stub(notesModel, 'create').resolves({ id: 501, user_id: 10, title: 'Realtime Note' });
+        await notesService.createNote(10, { title: 'Realtime Note', content: '<p>Live</p>' });
 
-      expect(mockIo.to.calledOnceWithExactly('user:10')).to.equal(true);
-      expect(emitSpy.calledOnce).to.equal(true);
-      expect(emitSpy.firstCall.args[0]).to.equal('note:created');
-      expect(user10Events.length).to.equal(1);
-      expect(user20Events.length).to.equal(0);
-
-      unsub10();
-      unsub20();
+        expect(mockIo.to.calledOnceWithExactly('user:10')).to.equal(true);
+        expect(emitSpy.calledOnce).to.equal(true);
+        expect(emitSpy.firstCall.args[0]).to.equal('note:created');
+        expect(user10Events.length).to.equal(1);
+        expect(user20Events.length).to.equal(0);
+      } catch (error) {
+        throw error;
+      } finally {
+        unsub10();
+        unsub20();
+      }
     });
   });
 
@@ -160,22 +166,26 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
     });
 
     it('builds parameterized SQL with category, tag, favorite, and created_desc sorting in notesModel.findAllByUser', async () => {
-      const execStub = sinon.stub(db.pool, 'execute').resolves([[], []]);
+      try {
+        const execStub = sinon.stub(db.pool, 'execute').resolves([[], []]);
 
-      await notesModel.findAllByUser(10, {
-        favorite: 'true',
-        category: 'Work',
-        tag: 'urgent',
-        sort: 'created_desc',
-      });
+        await notesModel.findAllByUser(10, {
+          favorite: 'true',
+          category: 'Work',
+          tag: 'urgent',
+          sort: 'created_desc',
+        });
 
-      expect(execStub.calledOnce).to.equal(true);
-      const [sql, params] = execStub.firstCall.args;
-      expect(sql).to.include('AND is_favorite = 1');
-      expect(sql).to.include('AND category = ?');
-      expect(sql).to.include('AND tags LIKE ?');
-      expect(sql).to.include('ORDER BY is_pinned DESC, created_at DESC');
-      expect(params).to.deep.equal([10, 'Work', '%urgent%']);
+        expect(execStub.calledOnce).to.equal(true);
+        const [sql, params] = execStub.firstCall.args;
+        expect(sql).to.include('AND is_favorite = 1');
+        expect(sql).to.include('AND category = ?');
+        expect(sql).to.include('AND tags LIKE ?');
+        expect(sql).to.include('ORDER BY is_pinned DESC, created_at DESC');
+        expect(params).to.deep.equal([10, 'Work', '%urgent%']);
+      } catch (error) {
+        throw error;
+      }
     });
   });
 });
