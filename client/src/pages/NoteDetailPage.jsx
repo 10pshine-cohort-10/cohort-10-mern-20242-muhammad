@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pin, Star, Download, Trash2, Save } from 'lucide-react';
 import NoteEditor from '../components/notes/NoteEditor';
@@ -8,6 +8,12 @@ import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
 import { formatDate } from '../utils/helpers';
+
+/**
+ * @typedef {import('../services/notesService').NoteItem} NoteItem
+ * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
+ * @typedef {import('../services/notesService').ExportFormat} ExportFormat
+ */
 
 const NoteDetailPage = () => {
   const { id } = useParams();
@@ -22,18 +28,38 @@ const NoteDetailPage = () => {
   const [updatedAt, setUpdatedAt] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  const [loadedNoteId, setLoadedNoteId] = useState(/** @type {string | null} */ (null));
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  /** @type {React.MutableRefObject<string>} */
+  const activeRouteIdRef = useRef(String(id));
+  activeRouteIdRef.current = String(id);
+  /** @type {React.MutableRefObject<string>} */
+  const latestCategoryRef = useRef(category);
+  latestCategoryRef.current = category;
+  /** @type {React.MutableRefObject<number>} */
+  const latestSaveIdRef = useRef(0);
+
   useEffect(() => {
+    let ignore = false;
+    latestSaveIdRef.current += 1;
+    setSaving(false);
+    setLoadedNoteId(null);
+    setLoadError('');
+    setError('');
+    setSuccessMsg('');
+
     const loadNote = async () => {
       try {
         setLoading(true);
-        setError('');
-        const response = await notesService.getNoteById(id);
+        const response = await notesService.getNoteById(/** @type {string} */ (id));
+        if (ignore) return;
+        /** @type {NoteItem | undefined} */
         const note = response?.data?.data?.note;
         if (note) {
           setTitle(note.title);
@@ -43,54 +69,85 @@ const NoteDetailPage = () => {
           setIsPinned(Boolean(note.is_pinned));
           setIsFavorite(Boolean(note.is_favorite));
           setUpdatedAt(note.updated_at || note.created_at);
+          setLoadedNoteId(String(id));
+        } else {
+          setLoadError('Note not found');
         }
       } catch (err) {
-        setError(err.response?.data?.message || err.message || 'Failed to load note');
+        if (ignore) return;
+        setLoadError(err.response?.data?.message || err.message || 'Failed to load note');
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
 
     loadNote();
+    return () => {
+      ignore = true;
+    };
   }, [id]);
 
+  /**
+   * @param {React.FormEvent<HTMLFormElement>} e
+   * @returns {Promise<void>}
+   */
   const handleSave = async (e) => {
     e.preventDefault();
+    if (loadedNoteId !== String(id)) return;
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
     }
 
+    const savedRouteId = String(id);
+    const saveId = ++latestSaveIdRef.current;
+    const isCurrentSave = () =>
+      activeRouteIdRef.current === savedRouteId && latestSaveIdRef.current === saveId;
+    const submittedCategory = category;
     setSaving(true);
     setError('');
     setSuccessMsg('');
     try {
+      /** @type {UpdateNoteRequest} */
       const payload = {
         title: title.trim(),
         content,
+        category: category.trim(),
+        tags: tags.trim(),
         is_pinned: isPinned ? 1 : 0,
+        is_favorite: isFavorite ? 1 : 0,
       };
-      if (category.trim()) payload.category = category.trim();
-      if (tags.trim()) payload.tags = tags.trim();
-      if (isFavorite) payload.is_favorite = 1;
 
-      const response = await notesService.updateNote(id, payload);
+      const response = await notesService.updateNote(/** @type {string} */ (id), payload);
+      if (!isCurrentSave()) return;
+      /** @type {NoteItem | undefined} */
       const updated = response?.data?.data?.note;
       if (updated) {
-        setUpdatedAt(updated.updated_at);
+        setUpdatedAt(updated.updated_at ?? null);
+        if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
+          setCategory(updated.category);
+        }
       }
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to save note');
+    } catch (/** @type {unknown} */ err) {
+      if (!isCurrentSave()) return;
+      const errObj = /** @type {{ response?: { data?: { message?: string } }, message?: string }} */ (err);
+      setError(errObj?.response?.data?.message || errObj?.message || 'Failed to save note');
     } finally {
-      setSaving(false);
+      if (isCurrentSave()) {
+        setSaving(false);
+      }
     }
   };
 
+  /**
+   * @param {ExportFormat} format
+   * @returns {Promise<void>}
+   */
   const handleExport = async (format) => {
     try {
-      const response = await notesService.exportNote(id, format);
+      const response = await notesService.exportNote(/** @type {string} */ (id), format);
       if (typeof window !== 'undefined' && window.URL?.createObjectURL) {
         const blob = new Blob([response.data], {
           type: format === 'pdf' ? 'application/pdf' : 'text/plain;charset=utf-8',
@@ -131,6 +188,20 @@ const NoteDetailPage = () => {
     return (
       <div className="py-24">
         <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (loadError || loadedNoteId !== String(id)) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div role="alert" className="p-4 bg-danger-soft border border-danger/20 text-danger rounded-xl text-sm mb-4">
+          {loadError || 'Unable to load note.'}
+        </div>
+        <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+          <ArrowLeft size={16} strokeWidth={1.75} />
+          <span>Back to Dashboard</span>
+        </Button>
       </div>
     );
   }

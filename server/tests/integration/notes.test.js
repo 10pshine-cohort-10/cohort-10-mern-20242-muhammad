@@ -8,13 +8,19 @@ const { pool } = require('../../src/config/db');
 const AUTH_BASE = '/api/auth';
 const NOTES_BASE = '/api/notes';
 
+/**
+ * @typedef {{ username: string, email: string, password: string }} IntegrationUserFixture
+ */
+
 // ─── Test Users ───────────────────────────────────────────────────────────────
+/** @type {IntegrationUserFixture} */
 const userA = {
   username: 'userAlpha',
   email: 'userA@example.com',
   password: 'passwordA123',
 };
 
+/** @type {IntegrationUserFixture} */
 const userB = {
   username: 'userBeta',
   email: 'userB@example.com',
@@ -22,8 +28,11 @@ const userB = {
 };
 
 describe('Notes API Integration Tests (notes_app_test)', () => {
+  /** @type {string | string[]} */
   let cookieA;
+  /** @type {string | string[]} */
   let cookieB;
+  /** @type {number} */
   let userANoteId;
 
   beforeEach(async () => {

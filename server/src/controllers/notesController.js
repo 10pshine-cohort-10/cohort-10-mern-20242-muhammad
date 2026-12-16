@@ -4,7 +4,15 @@ const notesService = require('../services/notesService');
 const logger = require('../config/logger');
 
 /**
- * POST /api/notes
+ * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
+ */
+
+/**
+ * Create a new note.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function createNote(req, res, next) {
   try {
@@ -29,13 +37,42 @@ async function createNote(req, res, next) {
 }
 
 /**
- * GET /api/notes
+ * Get all notes for the authenticated user with filtering, sorting, and pagination.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function getAllNotes(req, res, next) {
   try {
-    const { page, limit } = req.query;
-    const allNotes = await notesService.getNotesByUser(req.user.userId);
-    const { items: notes, pagination } = notesService.paginateNotes(allNotes, page, limit);
+    const { page, limit, search, favorite, pinned, category, tag, sort } = req.query;
+
+    const scalarFilters = { search, category, tag, sort, favorite, pinned, page, limit };
+    for (const [key, value] of Object.entries(scalarFilters)) {
+      if (value !== undefined && typeof value !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: `Query parameter "${key}" must be a string`,
+          code: 'VALIDATION_ERROR',
+        });
+      }
+    }
+
+    /** @type {import('../services/notesService').NoteFilters} */
+    const filters = {};
+    if (search !== undefined) filters.search = search;
+    if (favorite !== undefined) filters.favorite = favorite;
+    if (pinned !== undefined) filters.pinned = pinned;
+    if (category !== undefined) filters.category = category;
+    if (tag !== undefined) filters.tag = tag;
+    if (sort !== undefined) filters.sort = sort;
+
+    const { items: notes, pagination } = await notesService.getPaginatedNotesByUser(
+      req.user.userId,
+      filters,
+      page,
+      limit
+    );
 
     logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
     return res.json({
@@ -49,7 +86,11 @@ async function getAllNotes(req, res, next) {
 }
 
 /**
- * GET /api/notes/:id
+ * Get a single note by id.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function getNoteById(req, res, next) {
   try {
@@ -66,7 +107,11 @@ async function getNoteById(req, res, next) {
 }
 
 /**
- * PUT /api/notes/:id
+ * Update an existing note.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function updateNote(req, res, next) {
   try {
@@ -91,7 +136,11 @@ async function updateNote(req, res, next) {
 }
 
 /**
- * DELETE /api/notes/:id
+ * Delete a note by id.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function deleteNote(req, res, next) {
   try {
@@ -111,21 +160,21 @@ async function deleteNote(req, res, next) {
 }
 
 /**
- * GET /api/notes/:id/export?format=txt|pdf
+ * Export an owned note in txt, md, or pdf format.
+ * @param {AuthenticatedNoteRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function exportNote(req, res, next) {
   try {
-    const format = req.query.format || 'txt';
-    const { buffer, mimeType, filename } = await notesService.exportNote(
+    const format = typeof req.query.format === 'string' ? req.query.format : 'txt';
+    const { buffer, contentType, filename } = await notesService.exportNote(
       req.params.id,
       req.user.userId,
       format
     );
-    logger.info(
-      { event: 'note.exported', userId: req.user.userId, noteId: Number(req.params.id), format },
-      'Note exported successfully'
-    );
-    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return res.status(200).send(buffer);
   } catch (err) {
@@ -134,11 +183,22 @@ async function exportNote(req, res, next) {
 }
 
 /**
- * POST /api/notes/import
+ * @typedef {Object} ImportNoteRequestBody
+ * @property {string} [filename]
+ * @property {string} [content]
+ */
+
+/**
+ * Import a note from filename and text content.
+ * @param {AuthenticatedNoteRequest & { body: ImportNoteRequestBody }} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<import('express').Response | void>}
  */
 async function importNote(req, res, next) {
   try {
-    const note = await notesService.importNote(req.user.userId, req.body);
+    const { filename, content } = req.body;
+    const note = await notesService.importNote(req.user.userId, { filename, content });
     logger.info({ event: 'note.imported', userId: req.user.userId, noteId: note.id }, 'Note imported successfully');
     return res.status(201).json({
       success: true,
