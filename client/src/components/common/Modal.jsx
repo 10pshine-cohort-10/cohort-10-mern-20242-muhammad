@@ -44,12 +44,17 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 
     /** @param {KeyboardEvent} e */
     const handleKeyDown = (e) => {
+      const activeDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      const activeDialog = activeDialogs[activeDialogs.length - 1];
       if (
         e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        activeDialog === dialogNode &&
         onCloseRef.current &&
         (!dialogNode || dialogNode.contains(/** @type {Node | null} */ (e.target)))
       ) {
         e.preventDefault();
+        e.stopPropagation();
         onCloseRef.current();
         return;
       }

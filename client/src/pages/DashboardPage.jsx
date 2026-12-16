@@ -41,10 +41,12 @@ const DashboardPage = () => {
   /** @type {React.MutableRefObject<HTMLInputElement | null>} */
   const fileInputRef = useRef(null);
 
-  const [sidebarFilter, setSidebarFilter] = useState('all');
+  const [sidebarFilter, setSidebarFilter] = useState(
+    /** @type {import('../components/notes/SearchBar').SearchFilterOption} */ ('all')
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [draftOwnerId, setDraftOwnerId] = useState(null);
-  const [noteToDelete, setNoteToDelete] = useState(null);
+  const [draftOwnerId, setDraftOwnerId] = useState(/** @type {number | null} */ (null));
+  const [noteToDelete, setNoteToDelete] = useState(/** @type {number | string | null} */ (null));
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [newTitle, setNewTitle] = useState('');
@@ -102,6 +104,10 @@ const DashboardPage = () => {
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    if (draftOwnerId === null) {
+      setFormError('Your account could not be confirmed. Reload before saving this note.');
+      return;
+    }
     if (!newTitle.trim()) {
       setFormError('Title is required');
       return;

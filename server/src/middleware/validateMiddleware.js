@@ -55,9 +55,13 @@ const noteValidation = [
   body('content').notEmpty().withMessage('Content is required'),
 ];
 
+/** @type {import('express-validator').ValidationChain[]} */
 const updateNoteValidation = [
   body('expected_revision')
     .optional()
+    .custom((value) => !Array.isArray(value) && (typeof value === 'string' || typeof value === 'number'))
+    .withMessage('Note revision must be a single numeric value')
+    .bail()
     .isInt({ min: 1 })
     .withMessage('Note revision must be a positive integer')
     .toInt(),
@@ -71,13 +75,17 @@ const updateNoteValidation = [
   body('content').optional(),
 ];
 
+/** @type {import('express-validator').ValidationChain[]} */
 const noteListValidation = [
   query('search').optional().isString().withMessage('Search must be a single string value'),
-  query('pinned').optional().isIn(['true', 'false']).withMessage('Pinned must be true or false'),
-  query('favorite').optional().isIn(['true', 'false']).withMessage('Favorite must be true or false'),
+  query('pinned').optional().isString().withMessage('Pinned must be a single string value').bail()
+    .isIn(['true', 'false']).withMessage('Pinned must be true or false'),
+  query('favorite').optional().isString().withMessage('Favorite must be a single string value').bail()
+    .isIn(['true', 'false']).withMessage('Favorite must be true or false'),
   query('category').optional().isString().withMessage('Category must be a single string value'),
   query('tag').optional().isString().withMessage('Tag must be a single string value'),
-  query('sort').optional().isIn(['newest', 'oldest', 'updated_asc', 'created_desc', 'created_asc', 'title'])
+  query('sort').optional().isString().withMessage('Sort must be a single string value').bail()
+    .isIn(['newest', 'oldest', 'updated_asc', 'created_desc', 'created_asc', 'title'])
     .withMessage('Sort option is invalid'),
 ];
 

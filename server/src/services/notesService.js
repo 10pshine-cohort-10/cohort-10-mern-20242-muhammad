@@ -20,6 +20,7 @@ const MAX_LIMIT = 100;
  * @property {string|string[]} [tags]
  * @property {number|boolean|string} [is_pinned]
  * @property {number|boolean|string} [is_favorite]
+ * @property {number|string} [expected_revision]
  */
 
 /**
@@ -269,7 +270,7 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     }
 
     if (expected_revision !== undefined) {
-      return await notesModel.update(noteId, userId, fields, expected_revision);
+      return await notesModel.update(noteId, userId, fields, Number(expected_revision));
     }
     return await notesModel.update(noteId, userId, fields);
   } catch (err) {

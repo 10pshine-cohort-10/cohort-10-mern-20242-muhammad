@@ -48,6 +48,42 @@ describe('notesController (Unit Tests)', () => {
     expect(res.json.firstCall.args[0].data.note).to.deep.equal(createdNote);
   });
 
+  it('createNote should accept a matching expected account header', async () => {
+    const req = {
+      user: { userId: 10 },
+      headers: { 'x-expected-user-id': '10' },
+      body: { title: 'My Note', content: '<p>Hello</p>' },
+    };
+    const res = makeRes();
+    const next = sinon.spy();
+    const createdNote = { id: 2, user_id: 10, title: 'My Note', content: '<p>Hello</p>' };
+    sinon.stub(notesService, 'createNote').resolves(createdNote);
+
+    await notesController.createNote(req, res, next);
+
+    expect(res.status.calledWith(201)).to.equal(true);
+    expect(next.called).to.equal(false);
+  });
+
+  it('createNote should reject a mismatched expected account header', async () => {
+    const req = {
+      user: { userId: 10 },
+      headers: { 'x-expected-user-id': '11' },
+      body: { title: 'My Note', content: '<p>Hello</p>' },
+    };
+    const res = makeRes();
+    const next = sinon.spy();
+    const createStub = sinon.stub(notesService, 'createNote').resolves({ id: 3, user_id: 10 });
+
+    await notesController.createNote(req, res, next);
+
+    expect(next.calledOnce).to.equal(true);
+    expect(next.firstCall.args[0]).to.be.an.instanceOf(AppError);
+    expect(next.firstCall.args[0].statusCode).to.equal(409);
+    expect(next.firstCall.args[0].code).to.equal('ACCOUNT_CHANGED');
+    expect(createStub.called).to.equal(false);
+  });
+
   it('getAllNotes should return 200 with user notes list', async () => {
     /** @type {import('../../src/controllers/notesController').AuthenticatedNoteRequest} */
     const req = /** @type {import('../../src/controllers/notesController').AuthenticatedNoteRequest} */ (

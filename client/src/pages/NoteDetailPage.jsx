@@ -16,7 +16,7 @@ import { formatDate } from '../utils/helpers';
  */
 
 const NoteDetailPage = () => {
-  const { id } = useParams();
+  const { id = '' } = useParams();
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
@@ -25,8 +25,8 @@ const NoteDetailPage = () => {
   const [tags, setTags] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState(null);
-  const [revision, setRevision] = useState(null);
+  const [updatedAt, setUpdatedAt] = useState(/** @type {string | Date | null} */ (null));
+  const [revision, setRevision] = useState(/** @type {number | null} */ (null));
 
   const [loading, setLoading] = useState(true);
   const [loadedNoteId, setLoadedNoteId] = useState(/** @type {string | null} */ (null));
@@ -91,7 +91,7 @@ const NoteDetailPage = () => {
   }, [id]);
 
   /**
-   * @param {React.FormEvent<HTMLFormElement>} e
+   * @param {React.SyntheticEvent<HTMLFormElement | HTMLButtonElement>} e
    * @returns {Promise<void>}
    */
   const handleSave = async (e) => {

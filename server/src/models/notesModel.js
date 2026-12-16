@@ -63,11 +63,11 @@ function escapeLikePattern(value) {
  * Build shared WHERE clause and bind parameters for note queries.
  * @param {number} userId
  * @param {NoteFilterOptions} [options={}]
- * @returns {{ whereSql: string, params: Array<unknown> }}
+ * @returns {{ whereSql: string, params: Array<import('mysql2').ExecuteValues> }}
  */
 function buildFilterWhere(userId, { search, pinned, favorite, category, tag } = {}) {
   let whereSql = 'WHERE user_id = ?';
-  /** @type {Array<unknown>} */
+  /** @type {Array<import('mysql2').ExecuteValues>} */
   const params = [userId];
 
   if (search && search.trim()) {
@@ -231,6 +231,7 @@ async function findById(id, userId) {
  * @param {number|string} id
  * @param {number} userId
  * @param {Record<string, unknown>} fields
+ * @param {number} [expectedRevision]
  * @returns {Promise<NoteRow>}
  */
 async function update(id, userId, fields, expectedRevision) {
@@ -245,7 +246,7 @@ async function update(id, userId, fields, expectedRevision) {
       'is_favorite',
     ];
     const setClauses = [];
-    /** @type {Array<unknown>} */
+    /** @type {Array<import('mysql2').ExecuteValues>} */
     const params = [];
 
     const updatedFields = { ...fields };
@@ -256,7 +257,7 @@ async function update(id, userId, fields, expectedRevision) {
     for (const field of allowedFields) {
       if (updatedFields[field] !== undefined) {
         setClauses.push(`${field} = ?`);
-        params.push(updatedFields[field]);
+        params.push(/** @type {import('mysql2').ExecuteValues} */ (updatedFields[field]));
       }
     }
 

@@ -99,7 +99,8 @@ async function create({ name, username, email, password_hash }) {
       'INSERT INTO users (name, username, email, password_hash) VALUES (?, ?, ?, ?)',
       [finalName, finalUsername, email, password_hash]
     );
-    return { id: result.insertId, name: finalName, username: finalUsername, email };
+    const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
+    return { id: header.insertId, name: finalName, username: finalUsername, email };
   } catch (err) {
     throw err;
   }

@@ -29,7 +29,7 @@ import * as notesService from '../services/notesService';
  * }}
  */
 export const useNotes = () => {
-  const [notes, setNotes] = useState([]);
+  const [notes, setNotes] = useState(/** @type {NoteItem[]} */ ([]));
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [fetchLoading, setFetchLoading] = useState(false);
   const [pendingMutations, setPendingMutations] = useState(0);

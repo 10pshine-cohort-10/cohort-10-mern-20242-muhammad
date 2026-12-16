@@ -79,6 +79,7 @@ export const getNoteById = (id) => api.get(`/notes/${id}`);
 
 /**
  * @param {CreateNoteRequest} data
+ * @param {number | string} [expectedUserId]
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
 export const createNote = (data, expectedUserId) => expectedUserId === undefined

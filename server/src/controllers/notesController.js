@@ -6,6 +6,14 @@ const AppError = require('../utils/AppError');
 
 /**
  * @typedef {import('express').Request & { user: { userId: number, email: string } }} AuthenticatedNoteRequest
+ * @typedef {Object} UpdateNoteBody
+ * @property {string} [title]
+ * @property {string} [content]
+ * @property {string} [category]
+ * @property {string|string[]} [tags]
+ * @property {number|boolean|string} [is_pinned]
+ * @property {number|boolean|string} [is_favorite]
+ * @property {number|string} [expected_revision]
  */
 
 /**
@@ -67,18 +75,18 @@ async function getAllNotes(req, res, next) {
 
     /** @type {import('../services/notesService').NoteFilters} */
     const filters = {};
-    if (search !== undefined) filters.search = search;
-    if (favorite !== undefined) filters.favorite = favorite;
-    if (pinned !== undefined) filters.pinned = pinned;
-    if (category !== undefined) filters.category = category;
-    if (tag !== undefined) filters.tag = tag;
-    if (sort !== undefined) filters.sort = sort;
+    if (typeof search === 'string') filters.search = search;
+    if (typeof favorite === 'string') filters.favorite = favorite;
+    if (typeof pinned === 'string') filters.pinned = pinned;
+    if (typeof category === 'string') filters.category = category;
+    if (typeof tag === 'string') filters.tag = tag;
+    if (typeof sort === 'string') filters.sort = sort;
 
     const { items: notes, pagination } = await notesService.getPaginatedNotesByUser(
       req.user.userId,
       filters,
-      page,
-      limit
+      typeof page === 'string' ? page : undefined,
+      typeof limit === 'string' ? limit : undefined
     );
 
     logger.debug({ event: 'notes.list', userId: req.user.userId, count: notes.length }, 'Notes retrieved');
@@ -122,7 +130,9 @@ async function getNoteById(req, res, next) {
  */
 async function updateNote(req, res, next) {
   try {
-    const { title, content, category, tags, is_pinned, is_favorite, expected_revision } = req.body;
+    /** @type {UpdateNoteBody} */
+    const body = req.body;
+    const { title, content, category, tags, is_pinned, is_favorite, expected_revision } = body;
     const note = await notesService.updateNote(req.params.id, req.user.userId, {
       title,
       content,
@@ -130,7 +140,7 @@ async function updateNote(req, res, next) {
       tags,
       is_pinned,
       is_favorite,
-      expected_revision,
+      expected_revision: expected_revision === undefined ? undefined : Number(expected_revision),
     });
     logger.info({ event: 'note.updated', userId: req.user.userId, noteId: note.id }, 'Note updated successfully');
     return res.json({

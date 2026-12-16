@@ -146,6 +146,34 @@ describe('userController (Unit Tests)', () => {
       expect(err.code).to.equal('INVALID_PASSWORD');
     });
 
+    it('should leave the profile unchanged when the requested new password is the current password', async () => {
+      const req = {
+        user: { userId: 1, email: 'user@example.com' },
+        body: {
+          username: 'newname',
+          currentPassword: 'samePassword1',
+          newPassword: 'samePassword1',
+        },
+      };
+      const res = makeRes();
+      const next = sinon.spy();
+      sinon.stub(userModel, 'findByIdWithPassword').resolves({
+        id: 1,
+        username: 'oldname',
+        email: 'user@example.com',
+        password_hash: 'hashed',
+      });
+      sinon.stub(authService, 'verifyPassword').resolves(true);
+      const updateProfileStub = sinon.stub(userModel, 'updateProfile').resolves();
+      const transactionStub = sinon.stub(db, 'transaction');
+
+      await userController.updateProfile(/** @type {any} */ (req), /** @type {any} */ (res), next);
+
+      expect(next.firstCall.args[0].code).to.equal('SAME_PASSWORD');
+      expect(updateProfileStub.called).to.equal(false);
+      expect(transactionStub.called).to.equal(false);
+    });
+
     it('should throw 409 if new email is already in use by another user', async () => {
       const req = {
         user: { userId: 1, email: 'old@example.com' },

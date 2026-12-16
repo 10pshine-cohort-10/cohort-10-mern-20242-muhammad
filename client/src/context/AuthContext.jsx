@@ -19,12 +19,12 @@ import { getMe } from '../services/authService';
  */
 
 /** @type {React.Context<AuthContextValue>} */
-const AuthContext = createContext({
+const AuthContext = createContext(/** @type {AuthContextValue} */ ({
   user: null,
   setUser: () => {},
   loading: true,
   isAuthenticated: false,
-});
+}));
 
 /**
  * @param {{ children?: React.ReactNode }} props
