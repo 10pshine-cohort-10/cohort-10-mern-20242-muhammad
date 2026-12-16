@@ -31,13 +31,15 @@ import * as notesService from '../services/notesService';
 export const useNotes = () => {
   const [notes, setNotes] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(false);
+  const [fetchLoading, setFetchLoading] = useState(false);
+  const [pendingMutations, setPendingMutations] = useState(0);
   const [error, setError] = useState(null);
   const latestFetchIdRef = useRef(0);
+  const loading = fetchLoading || pendingMutations > 0;
 
   const fetchNotes = useCallback(async (params = {}) => {
     const requestId = ++latestFetchIdRef.current;
-    setLoading(true);
+    setFetchLoading(true);
     setError(null);
     try {
       const response = await notesService.getNotes(params);
@@ -56,7 +58,7 @@ export const useNotes = () => {
       throw err;
     } finally {
       if (requestId === latestFetchIdRef.current) {
-        setLoading(false);
+        setFetchLoading(false);
       }
     }
   }, []);
@@ -65,31 +67,31 @@ export const useNotes = () => {
   const clearError = useCallback(() => setError(null), []);
 
   const createNote = async (data) => {
-    setLoading(true);
+    setPendingMutations((c) => c + 1);
     try {
       const response = await notesService.createNote(data);
       return response?.data?.data?.note;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
   const updateNote = async (id, data) => {
-    setLoading(true);
+    setPendingMutations((c) => c + 1);
     try {
       const response = await notesService.updateNote(id, data);
       return response?.data?.data?.note;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
   const deleteNote = async (id) => {
-    setLoading(true);
+    setPendingMutations((c) => c + 1);
     try {
       await notesService.deleteNote(id);
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
@@ -102,12 +104,12 @@ export const useNotes = () => {
   };
 
   const importNoteFile = async (payload) => {
-    setLoading(true);
+    setPendingMutations((c) => c + 1);
     try {
       const response = await notesService.importNote(payload);
       return response?.data?.data?.note;
     } finally {
-      setLoading(false);
+      setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
