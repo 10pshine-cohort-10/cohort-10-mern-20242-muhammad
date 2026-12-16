@@ -1,14 +1,15 @@
 'use strict';
 
 require('dotenv').config();
-const logger = require('./src/config/logger');
 
-// Validate required environment variables at startup — before loading the app
+// Validate required environment variables at startup — before loading any module
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
   console.error('JWT_SECRET is missing or empty. Set it before starting the server.');
   process.exit(1);
 }
 
+const logger = require('./src/config/logger');
+const { ensureNotesSchemaColumns } = require('./src/models/notesModel');
 /**
  * Handle uncaught exceptions gracefully.
  * @param {Error} err
@@ -22,10 +23,27 @@ const app = require('./src/app');
 
 const PORT = process.env.PORT || 5000;
 
-/** @type {import('http').Server} */
-const server = app.listen(PORT, () => {
-  logger.info({ port: PORT, env: process.env.NODE_ENV || 'development' }, 'Server started');
-});
+/** @type {import('http').Server | null} */
+let server = null;
+
+/**
+ * Initialize schema compatibility and start the HTTP server.
+ * @returns {Promise<void>}
+ */
+async function startServer() {
+  try {
+    await ensureNotesSchemaColumns();
+  } catch (err) {
+    logger.error({ err }, 'Notes schema initialization failed — shutting down');
+    process.exit(1);
+  }
+
+  server = app.listen(PORT, () => {
+    logger.info({ port: PORT, env: process.env.NODE_ENV || 'development' }, 'Server started');
+  });
+}
+
+startServer();
 
 /**
  * Graceful shutdown on SIGTERM signal.
@@ -39,12 +57,15 @@ process.on('SIGTERM', () => {
     process.exit(1);
   }, 5000);
   timer.unref();
-
-  server.close(() => {
-    clearTimeout(timer);
-    logger.info('Server closed');
+  if (server) {
+    server.close(() => {
+      clearTimeout(timer);
+      logger.info('Server closed');
+      process.exit(0);
+    });
+  } else {
     process.exit(0);
-  });
+  }
 });
 
 /**
@@ -62,9 +83,12 @@ process.on('unhandledRejection', (reason, promise) => {
     process.exit(1);
   }, 5000);
   timer.unref();
-
-  server.close(() => {
-    clearTimeout(timer);
+  if (server) {
+    server.close(() => {
+      clearTimeout(timer);
+      process.exit(1);
+    });
+  } else {
     process.exit(1);
-  });
+  }
 });
