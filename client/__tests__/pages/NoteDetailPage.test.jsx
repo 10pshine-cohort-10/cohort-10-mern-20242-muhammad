@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import NoteDetailPage from '../../src/pages/NoteDetailPage';
 import * as notesService from '../../src/services/notesService';
@@ -208,8 +208,11 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
   it('does not navigate away from another editor after the deleting editor unmounts', async () => {
     try {
+      /** @type {((value: { data: { success: boolean } }) => void) | undefined} */
       let resolveDelete;
-      notesService.getNoteById.mockImplementation((noteId) => Promise.resolve({
+      /** @type {jest.Mock<Promise<{ data: { data: { note: NoteItem } } }>, [number | string]>} */
+      const getNoteByIdMock = /** @type {unknown} */ (notesService.getNoteById);
+      getNoteByIdMock.mockImplementation((noteId) => Promise.resolve({
         data: { data: { note: { ...existingNote, id: Number(noteId), title: `Note ${noteId}` } } }
       }));
       notesService.deleteNote.mockImplementation(() => new Promise((resolve) => { resolveDelete = resolve; }));
@@ -233,8 +236,11 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       fireEvent.click(screen.getByText('Open another note'));
       await waitFor(() => expect(screen.getByDisplayValue('Note 43')).toBeInTheDocument());
 
-      resolveDelete({ data: { success: true } });
-      await waitFor(() => expect(mockNavigate).not.toHaveBeenCalled());
+      await act(async () => {
+        resolveDelete?.({ data: { success: true } });
+        await Promise.resolve();
+      });
+      expect(mockNavigate).not.toHaveBeenCalled();
       expect(screen.getByDisplayValue('Note 43')).toBeInTheDocument();
     } catch (error) {
       throw error;

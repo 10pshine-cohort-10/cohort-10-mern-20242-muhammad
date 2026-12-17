@@ -61,6 +61,11 @@ const NoteDetailPage = () => {
   }, []);
 
   useEffect(() => {
+    setDeleting(false);
+    setConfirmDeleteOpen(false);
+  }, [location.key]);
+
+  useEffect(() => {
     let ignore = false;
     latestSaveIdRef.current += 1;
     setSaving(false);

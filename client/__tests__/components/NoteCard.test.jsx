@@ -44,7 +44,7 @@ describe('NoteCard Component', () => {
   });
 
   it('calls onPin handler when pin button is clicked', () => {
-    /** @type {jest.Mock<void, [number, boolean]>} */
+    /** @type {jest.Mock<void, [number, boolean, number]>} */
     const handlePin = jest.fn();
     renderWithRouter(<NoteCard note={mockNote} onPin={handlePin} canMutateFlags />);
     const pinBtn = screen.getByLabelText(/Pin note/i);
@@ -54,7 +54,7 @@ describe('NoteCard Component', () => {
   });
 
   it('calls onFavorite handler when favorite button is clicked', () => {
-    /** @type {jest.Mock<void, [number, boolean]>} */
+    /** @type {jest.Mock<void, [number, boolean, number]>} */
     const handleFavorite = jest.fn();
     renderWithRouter(<NoteCard note={mockNote} onFavorite={handleFavorite} canMutateFlags />);
     const favBtn = screen.getByLabelText(/Favorite note/i);
