@@ -418,23 +418,27 @@ async function ensureNotesSchemaColumns() {
  * @returns {Promise<void>}
  */
 async function verifyNotesSchema() {
-  const [columnRows] = await query(
-    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notes'
-       AND COLUMN_NAME IN ('category', 'tags', 'is_favorite', 'revision')`,
-    []
-  );
-  const columns = new Set(/** @type {Array<{ COLUMN_NAME: string }>} */ (columnRows).map((row) => row.COLUMN_NAME));
-  const missing = ['category', 'tags', 'is_favorite', 'revision'].filter((column) => !columns.has(column));
-  const [triggerRows] = await query(
-    `SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS
-     WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'notes'
-       AND TRIGGER_NAME = 'notes_revision_guard'`,
-    []
-  );
-  const triggerExists = /** @type {Array<{ TRIGGER_NAME: string }>} */ (triggerRows).length > 0;
-  if (missing.length || !triggerExists) {
-    throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm run db:migrate before starting the API.`);
+  try {
+    const [columnRows] = await query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notes'
+         AND COLUMN_NAME IN ('category', 'tags', 'is_favorite', 'revision')`,
+      []
+    );
+    const columns = new Set(/** @type {Array<{ COLUMN_NAME: string }>} */ (columnRows).map((row) => row.COLUMN_NAME));
+    const missing = ['category', 'tags', 'is_favorite', 'revision'].filter((column) => !columns.has(column));
+    const [triggerRows] = await query(
+      `SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS
+       WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'notes'
+         AND TRIGGER_NAME = 'notes_revision_guard'`,
+      []
+    );
+    const triggerExists = /** @type {Array<{ TRIGGER_NAME: string }>} */ (triggerRows).length > 0;
+    if (missing.length || !triggerExists) {
+      throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm run db:migrate before starting the API.`);
+    }
+  } catch (err) {
+    throw err;
   }
 }
 

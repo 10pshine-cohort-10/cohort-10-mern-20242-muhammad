@@ -72,6 +72,22 @@ import api from './api';
 export const getNotes = (params) => api.get('/notes', { params });
 
 /**
+ * @typedef {{ accountBoundCreate: boolean, accountBoundImport: boolean, revisionGuardedUpdates: boolean, conditionalFlagUpdates: boolean }} NotesWriteCapabilities
+ * @returns {Promise<NotesWriteCapabilities | null>}
+ */
+export const getWriteCapabilities = async () => {
+  const response = await api.get('/health');
+  const capabilities = response.data?.data?.capabilities;
+  if (!capabilities || typeof capabilities !== 'object') return null;
+  return {
+    accountBoundCreate: capabilities.accountBoundCreate === true,
+    accountBoundImport: capabilities.accountBoundImport === true,
+    revisionGuardedUpdates: capabilities.revisionGuardedUpdates === true,
+    conditionalFlagUpdates: capabilities.conditionalFlagUpdates === true,
+  };
+};
+
+/**
  * @param {number | string} id
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */

@@ -15,6 +15,7 @@ describe('NoteCard Component', () => {
     tags: 'roadmap, q4',
     is_pinned: 0,
     is_favorite: 0,
+    revision: 1,
     created_at: '2026-11-13T10:00:00Z',
     updated_at: '2026-11-13T10:00:00Z'
   };
@@ -45,21 +46,21 @@ describe('NoteCard Component', () => {
   it('calls onPin handler when pin button is clicked', () => {
     /** @type {jest.Mock<void, [number, boolean]>} */
     const handlePin = jest.fn();
-    renderWithRouter(<NoteCard note={mockNote} onPin={handlePin} />);
+    renderWithRouter(<NoteCard note={mockNote} onPin={handlePin} canMutateFlags />);
     const pinBtn = screen.getByLabelText(/Pin note/i);
     fireEvent.click(pinBtn);
     expect(handlePin).toHaveBeenCalledTimes(1);
-    expect(handlePin).toHaveBeenCalledWith(1, false);
+    expect(handlePin).toHaveBeenCalledWith(1, false, 1);
   });
 
   it('calls onFavorite handler when favorite button is clicked', () => {
     /** @type {jest.Mock<void, [number, boolean]>} */
     const handleFavorite = jest.fn();
-    renderWithRouter(<NoteCard note={mockNote} onFavorite={handleFavorite} />);
+    renderWithRouter(<NoteCard note={mockNote} onFavorite={handleFavorite} canMutateFlags />);
     const favBtn = screen.getByLabelText(/Favorite note/i);
     fireEvent.click(favBtn);
     expect(handleFavorite).toHaveBeenCalledTimes(1);
-    expect(handleFavorite).toHaveBeenCalledWith(1, false);
+    expect(handleFavorite).toHaveBeenCalledWith(1, false, 1);
   });
 
   it('calls onDelete handler when delete button is clicked', () => {

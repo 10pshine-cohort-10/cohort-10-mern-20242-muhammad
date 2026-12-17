@@ -16,10 +16,20 @@ ensureNotesSchemaColumns()
   .then(() => {
     console.info('Notes schema migration completed successfully.');
   })
-  .catch((error) => {
-    console.error('Notes schema migration failed.', error);
-    process.exitCode = 1;
-  })
+  .catch(
+    /** @param {unknown} error */
+    (error) => {
+      console.error('Notes schema migration failed.', error);
+      process.exitCode = 1;
+    }
+  )
   .finally(async () => {
-    await db.pool.end();
+    try {
+      await db.pool.end();
+    } catch (error) {
+      /** @type {unknown} */
+      const cleanupError = error;
+      console.error('Database pool cleanup failed.', cleanupError);
+      process.exitCode = 1;
+    }
   });

@@ -24,8 +24,8 @@ import { getErrorMessage } from '../utils/helpers';
  *   createNote: (data: CreateNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
  *   updateNote: (id: number | string, data: UpdateNoteRequest) => Promise<NoteItem | undefined>,
  *   deleteNote: (id: number | string) => Promise<void>,
- *   togglePin: (id: number | string, currentPinStatus: boolean | number) => Promise<NoteItem | undefined>,
- *   toggleFavorite: (id: number | string, currentFavoriteStatus: boolean | number) => Promise<NoteItem | undefined>,
+ *   togglePin: (id: number | string, currentPinStatus: boolean | number, expectedRevision: number) => Promise<NoteItem | undefined>,
+ *   toggleFavorite: (id: number | string, currentFavoriteStatus: boolean | number, expectedRevision: number) => Promise<NoteItem | undefined>,
  *   importNoteFile: (payload: ImportNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
  * }}
  */
@@ -107,19 +107,21 @@ export const useNotes = () => {
     }
   };
 
-  /** @param {number | string} id @param {boolean | number} currentPinStatus */
-  const togglePin = (id, currentPinStatus) => {
+  /** @param {number | string} id @param {boolean | number} currentPinStatus @param {number} expectedRevision */
+  const togglePin = (id, currentPinStatus, expectedRevision) => {
     return updateNote(id, {
       is_pinned: currentPinStatus ? 0 : 1,
       expected_is_pinned: currentPinStatus ? 1 : 0,
+      expected_revision: expectedRevision,
     });
   };
 
-  /** @param {number | string} id @param {boolean | number} currentFavoriteStatus */
-  const toggleFavorite = (id, currentFavoriteStatus) => {
+  /** @param {number | string} id @param {boolean | number} currentFavoriteStatus @param {number} expectedRevision */
+  const toggleFavorite = (id, currentFavoriteStatus, expectedRevision) => {
     return updateNote(id, {
       is_favorite: currentFavoriteStatus ? 0 : 1,
       expected_is_favorite: currentFavoriteStatus ? 1 : 0,
+      expected_revision: expectedRevision,
     });
   };
 

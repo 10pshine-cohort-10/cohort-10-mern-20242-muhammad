@@ -21,6 +21,7 @@
     "src/models/notesModel.js",
     "src/models/userModel.js",
     "src/services/notesService.js",
-    "src/controllers/userController.js"
+    "src/controllers/userController.js",
+    "scripts/migrateNotesSchema.js"
   ]
 }

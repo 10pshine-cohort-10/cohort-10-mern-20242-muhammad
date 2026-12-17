@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import NoteDetailPage from '../../src/pages/NoteDetailPage';
 import * as notesService from '../../src/services/notesService';
 
@@ -157,6 +157,23 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
     }
   });
 
+  it('refuses to save when the API response has no note revision', async () => {
+    try {
+      const { revision, ...legacyNote } = existingNote;
+      notesService.getNoteById.mockResolvedValueOnce({
+        data: { data: { note: legacyNote } }
+      });
+      renderNoteDetail();
+
+      await waitFor(() => expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument());
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+      expect(screen.getByText(/did not provide a note revision/i)).toBeInTheDocument();
+      expect(notesService.updateNote).not.toHaveBeenCalled();
+    } catch (error) {
+      throw error;
+    }
+  });
+
   it('opens confirmation dialog and deletes note when Confirm Delete is clicked', async () => {
     try {
       notesService.getNoteById.mockResolvedValueOnce({
@@ -184,6 +201,41 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
         expect(notesService.deleteNote).toHaveBeenCalledWith('42');
         expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
       });
+    } catch (error) {
+      throw error;
+    }
+  });
+
+  it('does not navigate away from another editor after the deleting editor unmounts', async () => {
+    try {
+      let resolveDelete;
+      notesService.getNoteById.mockImplementation((noteId) => Promise.resolve({
+        data: { data: { note: { ...existingNote, id: Number(noteId), title: `Note ${noteId}` } } }
+      }));
+      notesService.deleteNote.mockImplementation(() => new Promise((resolve) => { resolveDelete = resolve; }));
+
+      render(
+        <MemoryRouter initialEntries={['/notes/42']}>
+          <Link to="/dashboard">Leave editor</Link>
+          <Link to="/notes/43">Open another note</Link>
+          <Routes>
+            <Route path="/notes/:id" element={<NoteDetailPage />} />
+            <Route path="/dashboard" element={<div>Dashboard</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => expect(screen.getByDisplayValue('Note 42')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Delete/i }));
+      fireEvent.click(screen.getByText('Leave editor'));
+      expect(screen.getByText('Dashboard')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Open another note'));
+      await waitFor(() => expect(screen.getByDisplayValue('Note 43')).toBeInTheDocument());
+
+      resolveDelete({ data: { success: true } });
+      await waitFor(() => expect(mockNavigate).not.toHaveBeenCalled());
+      expect(screen.getByDisplayValue('Note 43')).toBeInTheDocument();
     } catch (error) {
       throw error;
     }

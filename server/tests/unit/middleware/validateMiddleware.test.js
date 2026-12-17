@@ -40,6 +40,18 @@ describe('note query and revision validation', () => {
     }
   });
 
+  for (const key of ['expected_is_pinned', 'expected_is_favorite']) {
+    it(`rejects repeated ${key} values`, async () => {
+      try {
+        const req = { query: {}, body: { [key]: ['0', '1'] } };
+        const result = await validate(updateNoteValidation, req);
+        expect(result.isEmpty()).to.equal(false);
+      } catch (error) {
+        throw error;
+      }
+    });
+  }
+
   for (const revision of [3, '3']) {
     it(`accepts scalar revision ${String(revision)}`, async () => {
       try {
@@ -47,6 +59,19 @@ describe('note query and revision validation', () => {
         const result = await validate(updateNoteValidation, req);
         expect(result.isEmpty()).to.equal(true);
         expect(req.body.expected_revision).to.equal(3);
+      } catch (error) {
+        throw error;
+      }
+    });
+  }
+
+  for (const flag of [0, 1, '0', '1']) {
+    it(`accepts scalar expected flag ${String(flag)}`, async () => {
+      try {
+        const req = { query: {}, body: { expected_is_pinned: flag } };
+        const result = await validate(updateNoteValidation, req);
+        expect(result.isEmpty()).to.equal(true);
+        expect(req.body.expected_is_pinned).to.equal(Number(flag));
       } catch (error) {
         throw error;
       }

@@ -12,6 +12,7 @@ import Input from '../components/common/Input';
 import { useNotes } from '../hooks/useNotes';
 import { useAuth } from '../hooks/useAuth';
 import { getErrorMessage } from '../utils/helpers';
+import { getWriteCapabilities } from '../services/notesService';
 
 const PAGE_LIMIT = 9;
 
@@ -60,13 +61,38 @@ const DashboardPage = () => {
   const [formError, setFormError] = useState('');
   const [actionError, setActionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [writeCapabilities, setWriteCapabilities] = useState(/** @type {import('../services/notesService').NotesWriteCapabilities | null} */ (null));
+  const [writeCapabilitiesReady, setWriteCapabilitiesReady] = useState(false);
 
   const navigate = useNavigate();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
+    let active = true;
+    getWriteCapabilities()
+      .then((capabilities) => {
+        if (!active) return;
+        setWriteCapabilities(capabilities);
+        setWriteCapabilitiesReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setWriteCapabilities(null);
+        setWriteCapabilitiesReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!writeCapabilitiesReady) return;
     if (searchParams.get('new') === '1') {
+      if (!writeCapabilities?.accountBoundCreate) {
+        setActionError('Secure note creation is unavailable from this API. Refresh after the compatible API is restored.');
+        searchParams.delete('new');
+        setSearchParams(searchParams, { replace: true });
+        return;
+      }
       draftVersionRef.current += 1;
       setFormError('');
       setDraftOwnerId(user?.id ?? null);
@@ -74,7 +100,7 @@ const DashboardPage = () => {
       searchParams.delete('new');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [searchParams, setSearchParams, user?.id]);
+  }, [searchParams, setSearchParams, user?.id, writeCapabilities, writeCapabilitiesReady]);
 
   /** @param {import('../components/notes/SearchBar').SearchFilterPayload} params */
   const handleFilterChange = useCallback((/** @type {import('../components/notes/SearchBar').SearchFilterPayload} */ params) => {
@@ -108,6 +134,10 @@ const DashboardPage = () => {
   /** @param {React.FormEvent<HTMLFormElement>} e */
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    if (!writeCapabilities?.accountBoundCreate) {
+      setFormError('Secure note creation is unavailable from this API. Refresh after the compatible API is restored.');
+      return;
+    }
     if (draftOwnerId === null) {
       setFormError('Your account could not be confirmed. Reload before saving this note.');
       return;
@@ -157,6 +187,11 @@ const DashboardPage = () => {
   const handleFileImport = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !importNoteFile) return;
+    if (!writeCapabilities?.accountBoundImport) {
+      setActionError('Secure import is unavailable from this API. Refresh after the compatible API is restored.');
+      e.target.value = '';
+      return;
+    }
     const expectedUserId = user?.id;
     if (expectedUserId === undefined || expectedUserId === null) {
       setActionError('Your account could not be confirmed. Reload before importing this note.');
@@ -198,11 +233,12 @@ const DashboardPage = () => {
   /**
    * @param {number | string} id
    * @param {boolean} currentPin
+   * @param {number} revision
    */
-  const handlePin = async (id, currentPin) => {
+  const handlePin = async (id, currentPin, revision) => {
     setActionError('');
     try {
-      await togglePin(id, currentPin);
+      await togglePin(id, currentPin, revision);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not update pin status'));
@@ -212,12 +248,13 @@ const DashboardPage = () => {
   /**
    * @param {number | string} id
    * @param {boolean} currentFav
+   * @param {number} revision
    */
-  const handleFavorite = async (id, currentFav) => {
+  const handleFavorite = async (id, currentFav, revision) => {
     if (!toggleFavorite) return;
     setActionError('');
     try {
-      await toggleFavorite(id, currentFav);
+      await toggleFavorite(id, currentFav, revision);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not update favorite status'));
@@ -251,6 +288,7 @@ const DashboardPage = () => {
             type="file"
             accept=".txt,.md,.html,.json"
             onChange={handleFileImport}
+            disabled={!writeCapabilities?.accountBoundImport}
             className="sr-only"
             tabIndex={-1}
             aria-label="Import note file"
@@ -259,13 +297,21 @@ const DashboardPage = () => {
             type="button"
             variant="secondary"
             onClick={() => fileInputRef.current?.click()}
+            disabled={!writeCapabilities?.accountBoundImport}
+            title={!writeCapabilities?.accountBoundImport ? 'Secure import is unavailable from this API' : undefined}
           >
             <Upload size={16} strokeWidth={1.75} className="text-muted" />
             <span>Import File</span>
           </Button>
 
           <Button
+            disabled={!writeCapabilities?.accountBoundCreate}
+            title={!writeCapabilities?.accountBoundCreate ? 'Secure note creation is unavailable from this API' : undefined}
             onClick={() => {
+              if (!writeCapabilities?.accountBoundCreate) {
+                setActionError('Secure note creation is unavailable from this API. Refresh after the compatible API is restored.');
+                return;
+              }
               draftVersionRef.current += 1;
               setFormError('');
               setDraftOwnerId(user?.id ?? null);
@@ -306,6 +352,16 @@ const DashboardPage = () => {
         </div>
       )}
 
+      {writeCapabilitiesReady && (!writeCapabilities ||
+        !writeCapabilities.accountBoundCreate ||
+        !writeCapabilities.accountBoundImport ||
+        !writeCapabilities.revisionGuardedUpdates ||
+        !writeCapabilities.conditionalFlagUpdates) && (
+        <div role="status" className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">
+          This API does not report all secure note-write capabilities. Revision-aware saves, account-bound create/import, and conditional pin/favorite actions require a compatible API.
+        </div>
+      )}
+
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Responsive Sidebar */}
         <Sidebar
@@ -334,8 +390,13 @@ const DashboardPage = () => {
             onDelete={handleDeleteRequest}
             onPin={handlePin}
             onFavorite={handleFavorite}
+            canMutateFlags={Boolean(writeCapabilities?.conditionalFlagUpdates)}
             onNoteClick={(id) => navigate(`/notes/${id}`)}
             onCreateNote={() => {
+              if (!writeCapabilities?.accountBoundCreate) {
+                setActionError('Secure note creation is unavailable from this API. Refresh after the compatible API is restored.');
+                return;
+              }
               draftVersionRef.current += 1;
               setFormError('');
               setDraftOwnerId(user?.id ?? null);
