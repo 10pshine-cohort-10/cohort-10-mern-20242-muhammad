@@ -26,6 +26,7 @@ import { formatDate, truncateText } from '../../utils/helpers';
 const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick, canMutateFlags = false }) => {
   const isPinned = Boolean(note.is_pinned);
   const isFavorite = Boolean(note.is_favorite);
+  const hasValidRevision = Number.isSafeInteger(note.revision) && Number(note.revision) > 0;
   const tagList = note.tags
     ? String(note.tags)
         .split(',')
@@ -54,7 +55,7 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick, canMutateFlags =
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              disabled={!canMutateFlags || note.revision === undefined}
+              disabled={!canMutateFlags || !hasValidRevision}
               onClick={(e) => {
                 e.stopPropagation();
                 onFavorite?.(note.id, isFavorite, note.revision);
@@ -75,7 +76,7 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick, canMutateFlags =
             </button>
             <button
               type="button"
-              disabled={!canMutateFlags || note.revision === undefined}
+              disabled={!canMutateFlags || !hasValidRevision}
               onClick={(e) => {
                 e.stopPropagation();
                 onPin?.(note.id, isPinned, note.revision);

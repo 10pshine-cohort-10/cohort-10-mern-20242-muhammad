@@ -60,6 +60,10 @@ const NoteDetailPage = () => {
   latestCategoryRef.current = category;
   /** @type {React.MutableRefObject<number>} */
   const latestSaveIdRef = useRef(0);
+  /** @type {React.MutableRefObject<number>} */
+  const editorVisitRef = useRef(0);
+  /** @type {React.MutableRefObject<number>} */
+  const latestFetchGenRef = useRef(0);
   /** @type {React.MutableRefObject<string>} */
   const activeLocationKeyRef = useRef(location.key);
   activeLocationKeyRef.current = location.key;
@@ -94,6 +98,8 @@ const NoteDetailPage = () => {
 
   useEffect(() => {
     let ignore = false;
+    editorVisitRef.current += 1;
+    latestFetchGenRef.current += 1;
     latestSaveIdRef.current += 1;
     setSaving(false);
     setLoadedNoteId(null);
@@ -129,6 +135,8 @@ const NoteDetailPage = () => {
     loadNote();
     return () => {
       ignore = true;
+      editorVisitRef.current += 1;
+      latestFetchGenRef.current += 1;
     };
   }, [id]);
 
@@ -197,12 +205,20 @@ const NoteDetailPage = () => {
 
   const handleFetchLatest = async () => {
     const fetchedRouteId = String(id);
+    const visitGen = editorVisitRef.current;
+    const fetchGen = ++latestFetchGenRef.current;
+    const isCurrentFetch = () =>
+      isMountedRef.current &&
+      activeRouteIdRef.current === fetchedRouteId &&
+      editorVisitRef.current === visitGen &&
+      latestFetchGenRef.current === fetchGen;
+
     setFetchingLatest(true);
     setError('');
     setSuccessMsg('');
     try {
       const response = await notesService.getNoteById(/** @type {string} */ (id));
-      if (!isMountedRef.current || activeRouteIdRef.current !== fetchedRouteId) return;
+      if (!isCurrentFetch()) return;
       /** @type {NoteItem | undefined} */
       const latest = response?.data?.data?.note;
       if (!latest) {
@@ -211,20 +227,31 @@ const NoteDetailPage = () => {
       }
       setConflictNote(latest);
       setVersionConflict(false);
-      setUpdatedAt(latest.updated_at || latest.created_at);
-      setRevision(latest.revision);
     } catch (err) {
-      if (!isMountedRef.current || activeRouteIdRef.current !== fetchedRouteId) return;
+      if (!isCurrentFetch()) return;
       setError(getErrorMessage(err, 'Failed to fetch latest note'));
     } finally {
-      if (isMountedRef.current && activeRouteIdRef.current === fetchedRouteId) {
+      if (isCurrentFetch()) {
         setFetchingLatest(false);
       }
     }
   };
 
+  const handleConfirmReconciliation = () => {
+    if (!conflictNote || saving) return;
+    if (!Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0) {
+      setError('The latest server note did not provide a valid revision.');
+      return;
+    }
+    setRevision(conflictNote.revision);
+    setUpdatedAt(conflictNote.updated_at || conflictNote.created_at);
+    setConflictNote(null);
+    setVersionConflict(false);
+    setError('');
+  };
+
   const handleUseServerNote = () => {
-    if (!conflictNote) return;
+    if (!conflictNote || saving) return;
     applyNoteToEditor(conflictNote);
     setConflictNote(null);
     setVersionConflict(false);
@@ -406,9 +433,19 @@ const NoteDetailPage = () => {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleConfirmReconciliation}
+                disabled={saving || !Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0}
+              >
+                Keep Draft &amp; Use Revision {conflictNote.revision ?? '?'}
+              </Button>
+              <Button
+                type="button"
                 variant="secondary"
                 size="sm"
                 onClick={handleUseServerNote}
+                disabled={saving}
               >
                 Use Server Version
               </Button>
@@ -432,10 +469,10 @@ const NoteDetailPage = () => {
               {conflictNote.category ? ` · Category: ${conflictNote.category}` : ''}
               {conflictNote.tags ? ` · Tags: ${conflictNote.tags}` : ''}
             </p>
-            <p className="text-muted whitespace-pre-wrap break-words">
-              <span className="font-medium text-primary">Content preview:</span>{' '}
-              {truncateText(conflictNote.content, 500) || '(empty)'}
-            </p>
+            <div className="text-muted whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
+              <span className="font-medium text-primary">Full server content:</span>{' '}
+              {truncateText(conflictNote.content, Number.MAX_SAFE_INTEGER) || '(empty)'}
+            </div>
           </div>
         </div>
       )}

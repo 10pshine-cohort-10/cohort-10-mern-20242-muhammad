@@ -109,6 +109,9 @@ export const useNotes = () => {
 
   /** @param {number | string} id @param {boolean | number} currentPinStatus @param {number} expectedRevision */
   const togglePin = (id, currentPinStatus, expectedRevision) => {
+    if (!Number.isSafeInteger(expectedRevision) || Number(expectedRevision) <= 0) {
+      return Promise.reject(new Error('This note does not have a valid revision for conditional updates.'));
+    }
     return updateNote(id, {
       is_pinned: currentPinStatus ? 0 : 1,
       expected_is_pinned: currentPinStatus ? 1 : 0,
@@ -118,6 +121,9 @@ export const useNotes = () => {
 
   /** @param {number | string} id @param {boolean | number} currentFavoriteStatus @param {number} expectedRevision */
   const toggleFavorite = (id, currentFavoriteStatus, expectedRevision) => {
+    if (!Number.isSafeInteger(expectedRevision) || Number(expectedRevision) <= 0) {
+      return Promise.reject(new Error('This note does not have a valid revision for conditional updates.'));
+    }
     return updateNote(id, {
       is_favorite: currentFavoriteStatus ? 0 : 1,
       expected_is_favorite: currentFavoriteStatus ? 1 : 0,

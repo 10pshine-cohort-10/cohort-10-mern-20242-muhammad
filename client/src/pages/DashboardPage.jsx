@@ -230,12 +230,21 @@ const DashboardPage = () => {
     }
   };
 
+  const canMutateFlags = writeCapabilitiesReady && Boolean(
+    writeCapabilities?.conditionalFlagUpdates &&
+    writeCapabilities?.revisionGuardedUpdates
+  );
+
   /**
    * @param {number | string} id
    * @param {boolean} currentPin
    * @param {number} revision
    */
   const handlePin = async (id, currentPin, revision) => {
+    if (!canMutateFlags || !Number.isSafeInteger(revision) || Number(revision) <= 0) {
+      setActionError('Conditional flag updates require a compatible API and a valid note revision.');
+      return;
+    }
     setActionError('');
     try {
       await togglePin(id, currentPin, revision);
@@ -252,6 +261,10 @@ const DashboardPage = () => {
    */
   const handleFavorite = async (id, currentFav, revision) => {
     if (!toggleFavorite) return;
+    if (!canMutateFlags || !Number.isSafeInteger(revision) || Number(revision) <= 0) {
+      setActionError('Conditional flag updates require a compatible API and a valid note revision.');
+      return;
+    }
     setActionError('');
     try {
       await toggleFavorite(id, currentFav, revision);
@@ -390,7 +403,7 @@ const DashboardPage = () => {
             onDelete={handleDeleteRequest}
             onPin={handlePin}
             onFavorite={handleFavorite}
-            canMutateFlags={Boolean(writeCapabilities?.conditionalFlagUpdates)}
+            canMutateFlags={canMutateFlags}
             onNoteClick={(id) => navigate(`/notes/${id}`)}
             onCreateNote={() => {
               if (!writeCapabilities?.accountBoundCreate) {
