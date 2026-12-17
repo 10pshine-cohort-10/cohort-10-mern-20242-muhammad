@@ -246,4 +246,145 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       throw error;
     }
   });
+
+  it('fetches the newer note on version conflict while preserving the local draft for reconciliation', async () => {
+    notesService.getNoteById
+      .mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            note: {
+              ...existingNote,
+              is_pinned: 1,
+              revision: 2,
+              updated_at: '2026-11-14T11:00:00Z'
+            }
+          }
+        }
+      });
+
+    notesService.updateNote
+      .mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: {
+            message: 'This note changed since it was opened. Reload it before saving.',
+            code: 'NOTE_VERSION_CONFLICT'
+          }
+        }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            note: {
+              ...existingNote,
+              content: '<p>Unsaved local draft</p>',
+              is_pinned: 1,
+              revision: 3,
+              updated_at: '2026-11-14T11:05:00Z'
+            }
+          }
+        }
+      });
+
+    renderNoteDetail();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId('mock-detail-editor'), {
+      target: { value: '<p>Unsaved local draft</p>' }
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/This note changed since it was opened/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Fetch Latest Note/i })).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Unsaved local draft</p>');
+
+    fireEvent.click(screen.getByRole('button', { name: /Fetch Latest Note/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('conflict-reconciliation-panel')).toBeInTheDocument();
+      expect(screen.getByText(/Latest Server Version \(Revision 2\)/i)).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Unsaved local draft</p>');
+
+    fireEvent.click(screen.getByLabelText(/Pinned to top/i));
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(notesService.updateNote).toHaveBeenLastCalledWith('42', expect.objectContaining({
+        content: '<p>Unsaved local draft</p>',
+        is_pinned: 1,
+        expected_revision: 2
+      }));
+      expect(screen.getByText('Note saved successfully!')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
+  });
+
+  it('allows discarding the local draft to use the fetched server version after a conflict', async () => {
+    notesService.getNoteById
+      .mockResolvedValueOnce({
+        data: { data: { note: existingNote } }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            note: {
+              ...existingNote,
+              title: 'Server Updated Title',
+              content: '<p>Server updated content</p>',
+              is_pinned: 1,
+              revision: 2
+            }
+          }
+        }
+      });
+
+    notesService.updateNote.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          message: 'This note changed since it was opened. Reload it before saving.',
+          code: 'NOTE_VERSION_CONFLICT'
+        }
+      }
+    });
+
+    renderNoteDetail();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId('mock-detail-editor'), {
+      target: { value: '<p>Local draft to discard</p>' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Fetch Latest Note/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Fetch Latest Note/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Use Server Version/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Use Server Version/i }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Server Updated Title')).toBeInTheDocument();
+      expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Server updated content</p>');
+      expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
+    });
+  });
 });

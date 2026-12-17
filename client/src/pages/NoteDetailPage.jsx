@@ -1,19 +1,29 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Pin, Star, Download, Trash2, Save } from 'lucide-react';
+import { ArrowLeft, Pin, Star, Download, Trash2, Save, RefreshCw } from 'lucide-react';
 import NoteEditor from '../components/notes/NoteEditor';
 import ConfirmDeleteModal from '../components/common/ConfirmDeleteModal';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
 import * as notesService from '../services/notesService';
-import { formatDate, getErrorMessage } from '../utils/helpers';
+import { formatDate, getErrorMessage, truncateText } from '../utils/helpers';
 
 /**
  * @typedef {import('../services/notesService').NoteItem} NoteItem
  * @typedef {import('../services/notesService').UpdateNoteRequest} UpdateNoteRequest
  * @typedef {import('../services/notesService').ExportFormat} ExportFormat
  */
+
+/**
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+const isVersionConflictError = (err) => {
+  if (!err || typeof err !== 'object' || !('response' in err)) return false;
+  const response = /** @type {{ status?: number, data?: { code?: string } }} */ (err.response);
+  return response?.status === 409 || response?.data?.code === 'NOTE_VERSION_CONFLICT';
+};
 
 const NoteDetailPage = () => {
   const { id = '' } = useParams();
@@ -37,6 +47,9 @@ const NoteDetailPage = () => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [fetchingLatest, setFetchingLatest] = useState(false);
+  const [conflictNote, setConflictNote] = useState(/** @type {NoteItem | null} */ (null));
   const hasRevision = Number.isSafeInteger(revision) && Number(revision) > 0;
 
   /** @type {React.MutableRefObject<string>} */
@@ -65,6 +78,20 @@ const NoteDetailPage = () => {
     setConfirmDeleteOpen(false);
   }, [location.key]);
 
+  /**
+   * @param {NoteItem} note
+   */
+  const applyNoteToEditor = (note) => {
+    setTitle(note.title);
+    setContent(note.content);
+    setCategory(note.category || '');
+    setTags(note.tags || '');
+    setIsPinned(Boolean(note.is_pinned));
+    setIsFavorite(Boolean(note.is_favorite));
+    setUpdatedAt(note.updated_at || note.created_at);
+    setRevision(note.revision);
+  };
+
   useEffect(() => {
     let ignore = false;
     latestSaveIdRef.current += 1;
@@ -73,6 +100,9 @@ const NoteDetailPage = () => {
     setLoadError('');
     setError('');
     setSuccessMsg('');
+    setVersionConflict(false);
+    setFetchingLatest(false);
+    setConflictNote(null);
     setRevision(null);
 
     const loadNote = async () => {
@@ -83,14 +113,7 @@ const NoteDetailPage = () => {
         /** @type {NoteItem | undefined} */
         const note = response?.data?.data?.note;
         if (note) {
-          setTitle(note.title);
-          setContent(note.content);
-          setCategory(note.category || '');
-          setTags(note.tags || '');
-          setIsPinned(Boolean(note.is_pinned));
-          setIsFavorite(Boolean(note.is_favorite));
-          setUpdatedAt(note.updated_at || note.created_at);
-          setRevision(note.revision);
+          applyNoteToEditor(note);
           setLoadedNoteId(String(id));
         } else {
           setLoadError('Note not found');
@@ -132,6 +155,7 @@ const NoteDetailPage = () => {
     setSaving(true);
     setError('');
     setSuccessMsg('');
+    setVersionConflict(false);
     try {
       /** @type {UpdateNoteRequest} */
       const payload = {
@@ -155,17 +179,56 @@ const NoteDetailPage = () => {
           setCategory(updated.category);
         }
       }
+      setConflictNote(null);
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (/** @type {unknown} */ err) {
       if (!isCurrentSave()) return;
-      const errObj = /** @type {{ response?: { data?: { message?: string } }, message?: string }} */ (err);
-      setError(errObj?.response?.data?.message || errObj?.message || 'Failed to save note');
+      if (isVersionConflictError(err)) {
+        setVersionConflict(true);
+      }
+      setError(getErrorMessage(err, 'Failed to save note'));
     } finally {
       if (isCurrentSave()) {
         setSaving(false);
       }
     }
+  };
+
+  const handleFetchLatest = async () => {
+    const fetchedRouteId = String(id);
+    setFetchingLatest(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const response = await notesService.getNoteById(/** @type {string} */ (id));
+      if (!isMountedRef.current || activeRouteIdRef.current !== fetchedRouteId) return;
+      /** @type {NoteItem | undefined} */
+      const latest = response?.data?.data?.note;
+      if (!latest) {
+        setError('Note not found on server.');
+        return;
+      }
+      setConflictNote(latest);
+      setVersionConflict(false);
+      setUpdatedAt(latest.updated_at || latest.created_at);
+      setRevision(latest.revision);
+    } catch (err) {
+      if (!isMountedRef.current || activeRouteIdRef.current !== fetchedRouteId) return;
+      setError(getErrorMessage(err, 'Failed to fetch latest note'));
+    } finally {
+      if (isMountedRef.current && activeRouteIdRef.current === fetchedRouteId) {
+        setFetchingLatest(false);
+      }
+    }
+  };
+
+  const handleUseServerNote = () => {
+    if (!conflictNote) return;
+    applyNoteToEditor(conflictNote);
+    setConflictNote(null);
+    setVersionConflict(false);
+    setError('');
   };
 
   /**
@@ -312,8 +375,68 @@ const NoteDetailPage = () => {
       )}
 
       {error && (
-        <div className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">
-          {error}
+        <div role="alert" className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <span>{error}</span>
+          {versionConflict && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleFetchLatest}
+              disabled={fetchingLatest}
+            >
+              <RefreshCw size={14} strokeWidth={1.75} className={fetchingLatest ? 'animate-spin' : ''} />
+              <span>{fetchingLatest ? 'Fetching Latest...' : 'Fetch Latest Note'}</span>
+            </Button>
+          )}
+        </div>
+      )}
+
+      {conflictNote && (
+        <div className="mb-4 p-4 bg-surface border border-accent/30 rounded-xl shadow-card space-y-3" data-testid="conflict-reconciliation-panel">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-primary">
+                Latest Server Version (Revision {conflictNote.revision ?? 'unknown'})
+              </h2>
+              <p className="text-xs text-muted">
+                Your local draft has been preserved below. Review the server changes, adjust your draft if needed, and click Save Changes—or load the server version instead.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleUseServerNote}
+              >
+                Use Server Version
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConflictNote(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </div>
+          <div className="p-3 bg-canvas rounded-lg border border-subtle text-xs space-y-1.5">
+            <p className="text-primary">
+              <span className="font-medium">Title:</span> {conflictNote.title}
+            </p>
+            <p className="text-muted">
+              <span className="font-medium text-primary">Flags:</span>{' '}
+              {conflictNote.is_pinned ? 'Pinned' : 'Unpinned'} · {conflictNote.is_favorite ? 'Favorite' : 'Not favorite'}
+              {conflictNote.category ? ` · Category: ${conflictNote.category}` : ''}
+              {conflictNote.tags ? ` · Tags: ${conflictNote.tags}` : ''}
+            </p>
+            <p className="text-muted whitespace-pre-wrap break-words">
+              <span className="font-medium text-primary">Content preview:</span>{' '}
+              {truncateText(conflictNote.content, 500) || '(empty)'}
+            </p>
+          </div>
         </div>
       )}
 
