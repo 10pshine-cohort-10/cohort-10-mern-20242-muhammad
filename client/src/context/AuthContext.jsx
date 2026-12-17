@@ -16,15 +16,19 @@ import { getMe } from '../services/authService';
  * @property {(user: AuthUser | null) => void} setUser
  * @property {boolean} loading
  * @property {boolean} isAuthenticated
+ * @property {string | null} authError
+ * @property {() => void} retryAuth
  */
 
 /** @type {React.Context<AuthContextValue>} */
-const AuthContext = createContext({
+const AuthContext = createContext(/** @type {AuthContextValue} */ ({
   user: null,
   setUser: () => {},
   loading: true,
   isAuthenticated: false,
-});
+  authError: null,
+  retryAuth: () => {},
+}));
 
 /**
  * @param {{ children?: React.ReactNode }} props
@@ -33,6 +37,8 @@ const AuthContext = createContext({
 export const AuthProvider = ({ children }) => {
   const [user, setUserState] = useState(/** @type {AuthUser | null} */ (null));
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(/** @type {string | null} */ (null));
+  const [retryCount, setRetryCount] = useState(0);
   const startupSupersededRef = useRef(false);
 
   /**
@@ -40,23 +46,37 @@ export const AuthProvider = ({ children }) => {
    * @param {AuthUser | null} nextUser
    * @returns {void}
    */
-  const setUser = useCallback((nextUser) => {
+  const setUser = useCallback((/** @type {AuthUser | null} */ nextUser) => {
     startupSupersededRef.current = true;
     setUserState(nextUser);
+    if (nextUser) setAuthError(null);
     setLoading(false);
   }, []);
 
+  const retryAuth = useCallback(() => setRetryCount((count) => count + 1), []);
+
   useEffect(() => {
     let isMounted = true;
+    setLoading(true);
+    setAuthError(null);
     const checkAuth = async () => {
       try {
         const response = await getMe();
         if (isMounted && !startupSupersededRef.current && response?.data?.data?.user) {
           setUserState(response.data.data.user);
         }
-      } catch {
+      } catch (error) {
         if (isMounted && !startupSupersededRef.current) {
-          setUserState(null);
+          const response = error && typeof error === 'object' && 'response' in error
+            ? error.response
+            : null;
+          const status = response && typeof response === 'object' && 'status' in response &&
+            typeof response.status === 'number' ? response.status : undefined;
+          if (status === 401) {
+            setUserState(null);
+          } else {
+            setAuthError('Could not connect to the server to verify your session.');
+          }
         }
       } finally {
         if (isMounted) {
@@ -69,7 +89,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryCount]);
 
   const value = useMemo(
     () => ({
@@ -77,8 +97,10 @@ export const AuthProvider = ({ children }) => {
       setUser,
       loading,
       isAuthenticated: !!user,
+      authError,
+      retryAuth,
     }),
-    [user, setUser, loading]
+    [user, setUser, loading, authError, retryAuth]
   );
 
   return (

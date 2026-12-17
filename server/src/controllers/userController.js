@@ -18,7 +18,7 @@ const logger = require('../config/logger');
 
 /**
  * Verify currentPassword against stored password_hash.
- * @param {string} currentPassword
+ * @param {string|undefined} currentPassword
  * @param {string} passwordHash
  * @returns {Promise<void>}
  */
@@ -45,7 +45,7 @@ async function assertCurrentPassword(currentPassword, passwordHash) {
  * @param {number} userId
  * @param {string} currentPassword
  * @param {string} newPassword
- * @param {import('mysql2/promise').PoolConnection} [connection]
+ * @param {import('mysql2/promise').PoolConnection|null} [connection=null]
  * @returns {Promise<void>}
  */
 async function applyNewPassword(userId, currentPassword, newPassword, connection = null) {
@@ -168,16 +168,16 @@ async function updateProfile(req, res, next) {
     }
 
     if (isEmailChanging) {
-      await assertEmailAvailable(email, userId);
+      await assertEmailAvailable(/** @type {string} */ (email), userId);
     }
 
     if (username && username !== user.username) {
-      await assertUsernameAvailable(username, userId);
+      await assertUsernameAvailable(/** @type {string} */ (username), userId);
     }
 
     let newHash = null;
     if (isPasswordChanging) {
-      newHash = await authService.hashPassword(newPassword);
+      newHash = await authService.hashPassword(/** @type {string} */ (newPassword));
     }
 
     // Atomically execute profile update and password update within a single transaction

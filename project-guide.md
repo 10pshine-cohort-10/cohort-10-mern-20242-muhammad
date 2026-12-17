@@ -127,7 +127,7 @@ cd server ; npm run coverage ; cd ../client ; npm run test:coverage ; cd ..
 # 2. SonarQube Scanner Run Karna (SONAR_TOKEN environment variable ke zariye — command-line args mein token expose na karein)
 # Pehle session mein set karein: $env:SONAR_TOKEN = "<YOUR_SONAR_TOKEN>"
 sonar-scanner `
-  "-Dsonar.projectKey=notes-management-app" `
+  "-Dsonar.projectKey=notes-app" `
   "-Dsonar.sources=server/src,client/src" `
   "-Dsonar.javascript.lcov.reportPaths=server/coverage/lcov.info,client/coverage/lcov.info" `
   "-Dsonar.host.url=http://localhost:9000"
@@ -309,10 +309,18 @@ Database queries mein user input ko direct string concatenation ke sath nahi jor
 
 ```javascript
 // ✅ 100% Safe Query:
-const [rows] = await pool.execute(
-  'SELECT * FROM notes WHERE user_id = ? AND category = ?',
-  [userId, category]
-);
+async function findNotes(userId, category) {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT * FROM notes WHERE user_id = ? AND category = ?',
+      [userId, category]
+    );
+    return rows;
+  } catch (error) {
+    console.error('Could not query notes:', error);
+    throw error;
+  }
+}
 ```
 
 ---

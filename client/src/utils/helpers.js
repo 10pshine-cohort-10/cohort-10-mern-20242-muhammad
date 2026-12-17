@@ -1,5 +1,17 @@
 import DOMPurify from 'dompurify';
 
+/** @param {unknown} error @param {string} fallback @returns {string} */
+export const getErrorMessage = (error, fallback) => {
+  if (error && typeof error === 'object') {
+    if ('response' in error && error.response && typeof error.response === 'object' && 'data' in error.response) {
+      const data = error.response.data;
+      if (data && typeof data === 'object' && 'message' in data && typeof data.message === 'string') return data.message;
+    }
+    if ('message' in error && typeof error.message === 'string') return error.message;
+  }
+  return fallback;
+};
+
 /**
  * Format a date value for UI display.
  * @param {Date | string | number | null | undefined} dateInput
@@ -22,7 +34,15 @@ export const formatDate = (dateInput) => {
  */
 export const truncateText = (text, maxLength = 150) => {
   if (!text) return '';
-  const fragment = DOMPurify.sanitize(text, {
+  const safeMarkup = DOMPurify.sanitize(text, {
+    ALLOWED_TAGS: ['p', 'br'],
+    ALLOWED_ATTR: [],
+  });
+  const separatedMarkup = safeMarkup
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<\/p\s*>/gi, '\n')
+    .replace(/<p(?:\s[^>]*)?>/gi, '');
+  const fragment = DOMPurify.sanitize(separatedMarkup, {
     ALLOWED_TAGS: [],
     RETURN_DOM_FRAGMENT: true,
   });
