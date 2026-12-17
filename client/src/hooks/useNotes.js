@@ -109,12 +109,18 @@ export const useNotes = () => {
 
   /** @param {number | string} id @param {boolean | number} currentPinStatus */
   const togglePin = (id, currentPinStatus) => {
-    return updateNote(id, { is_pinned: currentPinStatus ? 0 : 1 });
+    return updateNote(id, {
+      is_pinned: currentPinStatus ? 0 : 1,
+      expected_is_pinned: currentPinStatus ? 1 : 0,
+    });
   };
 
   /** @param {number | string} id @param {boolean | number} currentFavoriteStatus */
   const toggleFavorite = (id, currentFavoriteStatus) => {
-    return updateNote(id, { is_favorite: currentFavoriteStatus ? 0 : 1 });
+    return updateNote(id, {
+      is_favorite: currentFavoriteStatus ? 0 : 1,
+      expected_is_favorite: currentFavoriteStatus ? 1 : 0,
+    });
   };
 
   /** @param {ImportNoteRequest} payload @param {number | string} [expectedUserId] */

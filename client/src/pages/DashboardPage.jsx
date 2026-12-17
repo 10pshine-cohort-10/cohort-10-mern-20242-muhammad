@@ -56,6 +56,7 @@ const DashboardPage = () => {
   const [newTags, setNewTags] = useState('');
   const [newIsPinned, setNewIsPinned] = useState(false);
   const [newIsFavorite, setNewIsFavorite] = useState(false);
+  const draftVersionRef = useRef(0);
   const [formError, setFormError] = useState('');
   const [actionError, setActionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,6 +67,7 @@ const DashboardPage = () => {
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
+      draftVersionRef.current += 1;
       setFormError('');
       setDraftOwnerId(user?.id ?? null);
       setIsModalOpen(true);
@@ -121,6 +123,7 @@ const DashboardPage = () => {
 
     setFormError('');
     setIsSubmitting(true);
+    const submittedDraftVersion = draftVersionRef.current;
     try {
       /** @type {import('../services/notesService').CreateNoteRequest} */
       const payload = {
@@ -133,13 +136,15 @@ const DashboardPage = () => {
       if (newIsFavorite) payload.is_favorite = 1;
 
       await createNote(payload, draftOwnerId);
-      setIsModalOpen(false);
-      setNewTitle('');
-      setNewContent('');
-      setNewCategory('');
-      setNewTags('');
-      setNewIsPinned(false);
-      setNewIsFavorite(false);
+      if (draftVersionRef.current === submittedDraftVersion) {
+        setIsModalOpen(false);
+        setNewTitle('');
+        setNewContent('');
+        setNewCategory('');
+        setNewTags('');
+        setNewIsPinned(false);
+        setNewIsFavorite(false);
+      }
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to save note'));
@@ -261,6 +266,7 @@ const DashboardPage = () => {
 
           <Button
             onClick={() => {
+              draftVersionRef.current += 1;
               setFormError('');
               setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
@@ -330,6 +336,7 @@ const DashboardPage = () => {
             onFavorite={handleFavorite}
             onNoteClick={(id) => navigate(`/notes/${id}`)}
             onCreateNote={() => {
+              draftVersionRef.current += 1;
               setFormError('');
               setDraftOwnerId(user?.id ?? null);
               setIsModalOpen(true);
@@ -384,7 +391,7 @@ const DashboardPage = () => {
             label="Title"
             placeholder="e.g. Project Ideas, Meeting Notes"
             value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
+            onChange={(e) => { draftVersionRef.current += 1; setNewTitle(e.target.value); }}
             required
           />
 
@@ -393,13 +400,13 @@ const DashboardPage = () => {
               label="Category"
               placeholder="e.g. Work, Personal, Study"
               value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
+              onChange={(e) => { draftVersionRef.current += 1; setNewCategory(e.target.value); }}
             />
             <Input
               label="Tags (comma-separated)"
               placeholder="e.g. urgent, roadmap"
               value={newTags}
-              onChange={(e) => setNewTags(e.target.value)}
+              onChange={(e) => { draftVersionRef.current += 1; setNewTags(e.target.value); }}
             />
           </div>
 
@@ -409,7 +416,7 @@ const DashboardPage = () => {
             </span>
             <NoteEditor
               content={newContent}
-              onChange={(html) => setNewContent(html)}
+              onChange={(html) => { draftVersionRef.current += 1; setNewContent(html); }}
               placeholder="Write your note with rich text formatting..."
             />
           </div>
@@ -420,7 +427,7 @@ const DashboardPage = () => {
                 type="checkbox"
                 id="pin-checkbox"
                 checked={newIsPinned}
-                onChange={(e) => setNewIsPinned(e.target.checked)}
+                onChange={(e) => { draftVersionRef.current += 1; setNewIsPinned(e.target.checked); }}
                 className="h-4 w-4 accent-accent rounded border-subtle focus:ring-accent"
               />
               <label htmlFor="pin-checkbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary cursor-pointer">
@@ -434,7 +441,7 @@ const DashboardPage = () => {
                 type="checkbox"
                 id="favorite-checkbox"
                 checked={newIsFavorite}
-                onChange={(e) => setNewIsFavorite(e.target.checked)}
+                onChange={(e) => { draftVersionRef.current += 1; setNewIsFavorite(e.target.checked); }}
                 className="h-4 w-4 accent-accent rounded border-subtle focus:ring-accent"
               />
               <label htmlFor="favorite-checkbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary cursor-pointer">

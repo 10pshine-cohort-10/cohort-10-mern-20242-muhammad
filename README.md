@@ -141,14 +141,18 @@ notes-app/
 - **MySQL 8.0+** (via XAMPP / local MySQL server on port `3306`, or Docker)
 
 ### Step 1: Database Setup (MySQL)
-Start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
+From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# Using XAMPP MySQL on Windows:
-C:\xampp\mysql\bin\mysql.exe -u root -e "source c:/Users/Farhan/Desktop/10pearls/notes-app/database/schema.sql"
+# Import the schema from PowerShell:
+Get-Content database/schema.sql | mysql -u root -p
+```
 
-# Or using standard MySQL CLI:
-mysql -u root -p < database/schema.sql
+Before starting a deployment, run the idempotent notes migration with a database identity allowed to alter `notes` and create the revision trigger. For production, set `DB_MIGRATION_USER` and `DB_MIGRATION_PASSWORD` in the migration environment; the API's `DB_USER` only needs serving permissions and visibility of the required schema metadata. Then start the API with its actual serving identity; startup verifies the columns and trigger read-only before listening.
+
+```powershell
+npm run db:migrate --prefix server
+npm start --prefix server
 ```
 
 ### Step 2: Install Dependencies

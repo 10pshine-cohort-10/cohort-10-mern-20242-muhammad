@@ -65,6 +65,11 @@ const updateNoteValidation = [
     .isInt({ min: 1 })
     .withMessage('Note revision must be a positive integer')
     .toInt(),
+  body(['expected_is_pinned', 'expected_is_favorite'])
+    .optional()
+    .isInt({ min: 0, max: 1 })
+    .withMessage('Expected note flags must be 0 or 1')
+    .toInt(),
   body('title')
     .optional()
     .trim()

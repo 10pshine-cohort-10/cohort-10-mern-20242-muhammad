@@ -21,6 +21,8 @@ const MAX_LIMIT = 100;
  * @property {number|boolean|string} [is_pinned]
  * @property {number|boolean|string} [is_favorite]
  * @property {number|string} [expected_revision]
+ * @property {number|boolean} [expected_is_pinned]
+ * @property {number|boolean} [expected_is_favorite]
  */
 
 /**
@@ -233,7 +235,7 @@ async function getNoteById(noteId, userId) {
  * @param {Partial<NotePayload>} payload
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision }) {
+async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision, expected_is_pinned, expected_is_favorite }) {
   try {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
@@ -269,10 +271,17 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
       fields.is_favorite = toFlag(is_favorite);
     }
 
-    if (expected_revision !== undefined) {
-      return await notesModel.update(noteId, userId, fields, Number(expected_revision));
-    }
-    return await notesModel.update(noteId, userId, fields);
+    const expectedFlags = {
+      ...(expected_is_pinned === undefined ? {} : { is_pinned: toFlag(expected_is_pinned) }),
+      ...(expected_is_favorite === undefined ? {} : { is_favorite: toFlag(expected_is_favorite) }),
+    };
+    return await notesModel.update(
+      noteId,
+      userId,
+      fields,
+      expected_revision === undefined ? undefined : Number(expected_revision),
+      expectedFlags
+    );
   } catch (err) {
     throw err;
   }

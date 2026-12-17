@@ -232,9 +232,10 @@ async function findById(id, userId) {
  * @param {number} userId
  * @param {Record<string, unknown>} fields
  * @param {number} [expectedRevision]
+ * @param {{ is_pinned?: number, is_favorite?: number }} [expectedFlags]
  * @returns {Promise<NoteRow>}
  */
-async function update(id, userId, fields, expectedRevision) {
+async function update(id, userId, fields, expectedRevision, expectedFlags = {}) {
   try {
     const allowedFields = [
       'title',
@@ -270,6 +271,10 @@ async function update(id, userId, fields, expectedRevision) {
       whereClause += ' AND revision = ?';
       params.push(expectedRevision);
     }
+    for (const [flag, expectedValue] of Object.entries(expectedFlags)) {
+      whereClause += ` AND ${flag} = ?`;
+      params.push(expectedValue);
+    }
 
     return await db.transaction(
       /**
@@ -284,7 +289,14 @@ async function update(id, userId, fields, expectedRevision) {
           );
           const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
           if (header.affectedRows === 0) {
-            if (expectedRevision !== undefined) {
+            if (expectedRevision !== undefined || Object.keys(expectedFlags).length > 0) {
+              const [existingRows] = await conn.execute(
+                'SELECT id FROM notes WHERE id = ? AND user_id = ? LIMIT 1',
+                [id, userId]
+              );
+              if (/** @type {Array<{ id: number }>} */ (existingRows).length === 0) {
+                throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
+              }
               throw new AppError('This note changed since it was opened. Reload it before saving.', 409, 'NOTE_VERSION_CONFLICT');
             }
             throw new AppError('Note not found', 404, 'NOTE_NOT_FOUND');
@@ -402,6 +414,30 @@ async function ensureNotesSchemaColumns() {
   }
 }
 
+/** Verify required schema objects using the serving account without applying DDL.
+ * @returns {Promise<void>}
+ */
+async function verifyNotesSchema() {
+  const [columnRows] = await query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notes'
+       AND COLUMN_NAME IN ('category', 'tags', 'is_favorite', 'revision')`,
+    []
+  );
+  const columns = new Set(/** @type {Array<{ COLUMN_NAME: string }>} */ (columnRows).map((row) => row.COLUMN_NAME));
+  const missing = ['category', 'tags', 'is_favorite', 'revision'].filter((column) => !columns.has(column));
+  const [triggerRows] = await query(
+    `SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS
+     WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'notes'
+       AND TRIGGER_NAME = 'notes_revision_guard'`,
+    []
+  );
+  const triggerExists = /** @type {Array<{ TRIGGER_NAME: string }>} */ (triggerRows).length > 0;
+  if (missing.length || !triggerExists) {
+    throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm run db:migrate before starting the API.`);
+  }
+}
+
 module.exports = {
   create,
   countByUser,
@@ -411,4 +447,5 @@ module.exports = {
   deleteById,
   stripHtml,
   ensureNotesSchemaColumns,
+  verifyNotesSchema,
 };

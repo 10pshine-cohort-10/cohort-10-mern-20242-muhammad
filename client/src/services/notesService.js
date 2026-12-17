@@ -47,7 +47,7 @@ import api from './api';
  */
 
 /**
- * @typedef {Partial<CreateNoteRequest> & { expected_revision?: number }} UpdateNoteRequest
+ * @typedef {Partial<CreateNoteRequest> & { expected_revision?: number, expected_is_pinned?: number, expected_is_favorite?: number }} UpdateNoteRequest
  */
 
 /**
@@ -91,7 +91,9 @@ export const createNote = (data, expectedUserId) => expectedUserId === undefined
  * @param {UpdateNoteRequest} data
  * @returns {Promise<NotesApiEnvelope<{ note: NoteItem }>>}
  */
-export const updateNote = (id, data) => api.put(`/v2/notes/${id}`, data);
+export const updateNote = (id, data) => data.expected_revision === undefined
+  ? api.put(`/notes/${id}`, data)
+  : api.put(`/v2/notes/${id}`, data);
 
 /**
  * @param {number | string} id
