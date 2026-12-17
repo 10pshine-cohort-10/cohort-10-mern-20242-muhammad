@@ -147,6 +147,7 @@ NoteCard.propTypes = {
     tags: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
     is_pinned: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     is_favorite: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    revision: PropTypes.number,
     created_at: PropTypes.string,
     updated_at: PropTypes.string,
   }),

@@ -5,6 +5,8 @@ import NoteDetailPage from '../../src/pages/NoteDetailPage';
 import * as notesService from '../../src/services/notesService';
 
 /** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
+/** @typedef {import('../../src/services/notesService').UpdateNoteRequest} UpdateNoteRequest */
+/** @typedef {{ data: { data: { note: NoteItem } } }} NoteServiceResponse */
 
 jest.mock('../../src/services/notesService');
 jest.mock(
@@ -249,7 +251,12 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
   it('fetches the newer note on version conflict while preserving the local draft for reconciliation', async () => {
     try {
-      notesService.getNoteById
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string]>} */
+      const getNoteByIdMock = /** @type {unknown} */ (notesService.getNoteById);
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string, UpdateNoteRequest]>} */
+      const updateNoteMock = /** @type {unknown} */ (notesService.updateNote);
+
+      getNoteByIdMock
         .mockResolvedValueOnce({
           data: { data: { note: existingNote } }
         })
@@ -258,7 +265,20 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
             data: {
               note: {
                 ...existingNote,
-                content: '<p>Server latest content</p>',
+                content: '<p>Server latest content with <a href="https://example.com/updated">link</a></p>',
+                is_pinned: 1,
+                revision: 2,
+                updated_at: '2026-11-14T11:00:00Z'
+              }
+            }
+          }
+        })
+        .mockResolvedValueOnce({
+          data: {
+            data: {
+              note: {
+                ...existingNote,
+                content: '<p>Server latest content with <a href="https://example.com/updated">link</a></p>',
                 is_pinned: 1,
                 revision: 2,
                 updated_at: '2026-11-14T11:00:00Z'
@@ -267,7 +287,7 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
           }
         });
 
-      notesService.updateNote
+      updateNoteMock
         .mockRejectedValueOnce({
           response: {
             status: 409,
@@ -306,6 +326,7 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       await waitFor(() => {
         expect(screen.getByText(/This note changed since it was opened/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Fetch Latest Note/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
       });
       expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Unsaved local draft</p>');
 
@@ -314,18 +335,30 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       await waitFor(() => {
         expect(screen.getByTestId('conflict-reconciliation-panel')).toBeInTheDocument();
         expect(screen.getByText(/Latest Server Version \(Revision 2\)/i)).toBeInTheDocument();
-        expect(screen.getByText(/Server latest content/i)).toBeInTheDocument();
+        expect(screen.getByText(/Server latest content with link \(https:\/\/example\.com\/updated\)/i)).toBeInTheDocument();
       });
       expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Unsaved local draft</p>');
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss/i }));
+      expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Fetch Latest Note/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Fetch Latest Note/i }));
+      await waitFor(() => {
+        expect(screen.getByTestId('conflict-reconciliation-panel')).toBeInTheDocument();
+      });
 
       fireEvent.click(screen.getByRole('button', { name: /Keep Draft & Use Revision 2/i }));
       expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeEnabled();
 
       fireEvent.click(screen.getByLabelText(/Pinned to top/i));
       fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
 
       await waitFor(() => {
-        expect(notesService.updateNote).toHaveBeenLastCalledWith('42', expect.objectContaining({
+        expect(updateNoteMock).toHaveBeenLastCalledWith('42', expect.objectContaining({
           content: '<p>Unsaved local draft</p>',
           is_pinned: 1,
           expected_revision: 2
@@ -339,7 +372,12 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
   it('allows discarding the local draft to use the fetched server version after a conflict', async () => {
     try {
-      notesService.getNoteById
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string]>} */
+      const getNoteByIdMock = /** @type {unknown} */ (notesService.getNoteById);
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string, UpdateNoteRequest]>} */
+      const updateNoteMock = /** @type {unknown} */ (notesService.updateNote);
+
+      getNoteByIdMock
         .mockResolvedValueOnce({
           data: { data: { note: existingNote } }
         })
@@ -357,15 +395,29 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
           }
         });
 
-      notesService.updateNote.mockRejectedValueOnce({
-        response: {
-          status: 409,
-          data: {
-            message: 'This note changed since it was opened. Reload it before saving.',
-            code: 'NOTE_VERSION_CONFLICT'
+      updateNoteMock
+        .mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: {
+              message: 'This note changed since it was opened. Reload it before saving.',
+              code: 'NOTE_VERSION_CONFLICT'
+            }
           }
-        }
-      });
+        })
+        .mockResolvedValueOnce({
+          data: {
+            data: {
+              note: {
+                ...existingNote,
+                title: 'Server Updated Title',
+                content: '<p>Server updated content</p>',
+                is_pinned: 1,
+                revision: 3
+              }
+            }
+          }
+        });
 
       renderNoteDetail();
 
@@ -395,6 +447,14 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
         expect(screen.getByTestId('mock-detail-editor')).toHaveValue('<p>Server updated content</p>');
         expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
       });
+
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      await waitFor(() => {
+        expect(updateNoteMock).toHaveBeenLastCalledWith('42', expect.objectContaining({
+          title: 'Server Updated Title',
+          expected_revision: 2
+        }));
+      });
     } catch (error) {
       throw error;
     }
@@ -402,9 +462,14 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
   it('ignores stale Fetch Latest Note responses from an earlier editor visit', async () => {
     try {
-      /** @type {((value: { data: { data: { note: NoteItem } } }) => void) | undefined} */
+      /** @type {((value: NoteServiceResponse) => void) | undefined} */
       let resolveStaleFetch;
-      notesService.getNoteById
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string]>} */
+      const getNoteByIdMock = /** @type {unknown} */ (notesService.getNoteById);
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string, UpdateNoteRequest]>} */
+      const updateNoteMock = /** @type {unknown} */ (notesService.updateNote);
+
+      getNoteByIdMock
         .mockResolvedValueOnce({
           data: { data: { note: existingNote } }
         })
@@ -416,15 +481,19 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
           data: { data: { note: { ...existingNote, id: 42, title: 'Reopened Note 42', revision: 3 } } }
         });
 
-      notesService.updateNote.mockRejectedValueOnce({
-        response: {
-          status: 409,
-          data: {
-            message: 'This note changed since it was opened. Reload it before saving.',
-            code: 'NOTE_VERSION_CONFLICT'
+      updateNoteMock
+        .mockRejectedValueOnce({
+          response: {
+            status: 409,
+            data: {
+              message: 'This note changed since it was opened. Reload it before saving.',
+              code: 'NOTE_VERSION_CONFLICT'
+            }
           }
-        }
-      });
+        })
+        .mockResolvedValueOnce({
+          data: { data: { note: { ...existingNote, id: 42, title: 'Reopened Note 42', revision: 4 } } }
+        });
 
       render(
         <MemoryRouter initialEntries={['/notes/42']}>
@@ -465,6 +534,14 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
       expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
       expect(screen.getByDisplayValue('Reopened Note 42')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      await waitFor(() => {
+        expect(updateNoteMock).toHaveBeenLastCalledWith('42', expect.objectContaining({
+          title: 'Reopened Note 42',
+          expected_revision: 3
+        }));
+      });
     } catch (error) {
       throw error;
     }

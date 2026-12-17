@@ -6,8 +6,9 @@ import ConfirmDeleteModal from '../components/common/ConfirmDeleteModal';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
+import DOMPurify from 'dompurify';
 import * as notesService from '../services/notesService';
-import { formatDate, getErrorMessage, truncateText } from '../utils/helpers';
+import { formatDate, getErrorMessage } from '../utils/helpers';
 
 /**
  * @typedef {import('../services/notesService').NoteItem} NoteItem
@@ -23,6 +24,35 @@ const isVersionConflictError = (err) => {
   if (!err || typeof err !== 'object' || !('response' in err)) return false;
   const response = /** @type {{ status?: number, data?: { code?: string } }} */ (err.response);
   return response?.status === 409 || response?.data?.code === 'NOTE_VERSION_CONFLICT';
+};
+
+/**
+ * Convert HTML to plain text while preserving link destinations beside each link label.
+ * @param {string | null | undefined} html
+ * @returns {string}
+ */
+const formatServerContentWithLinks = (html) => {
+  if (!html) return '';
+  const safeMarkup = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['p', 'br', 'a', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'div', 'strong', 'em', 's', 'code'],
+    ALLOWED_ATTR: ['href'],
+  });
+  const separatedMarkup = safeMarkup
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|pre)\s*>/gi, '\n')
+    .replace(/<(p|div|li|h1|h2|h3|h4|blockquote|pre)(?:\s[^>]*)?>/gi, '');
+  const fragment = DOMPurify.sanitize(separatedMarkup, {
+    ALLOWED_TAGS: ['a'],
+    ALLOWED_ATTR: ['href'],
+    RETURN_DOM_FRAGMENT: true,
+  });
+  fragment.querySelectorAll('a[href]').forEach((anchor) => {
+    const href = anchor.getAttribute('href');
+    if (href) {
+      anchor.appendChild(document.createTextNode(` (${href})`));
+    }
+  });
+  return (fragment.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 };
 
 const NoteDetailPage = () => {
@@ -51,6 +81,7 @@ const NoteDetailPage = () => {
   const [fetchingLatest, setFetchingLatest] = useState(false);
   const [conflictNote, setConflictNote] = useState(/** @type {NoteItem | null} */ (null));
   const hasRevision = Number.isSafeInteger(revision) && Number(revision) > 0;
+  const hasUnresolvedConflict = versionConflict || conflictNote !== null;
 
   /** @type {React.MutableRefObject<string>} */
   const activeRouteIdRef = useRef(String(id));
@@ -146,8 +177,13 @@ const NoteDetailPage = () => {
    */
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving || fetchingLatest) return;
     if (loadedNoteId !== String(id) || !hasRevision) {
       setError('This API cannot safely save note revisions. Reconnect to a compatible API before saving.');
+      return;
+    }
+    if (hasUnresolvedConflict) {
+      setError('Resolve the version conflict by selecting "Keep Draft & Use Revision" or "Use Server Version" before saving.');
       return;
     }
     if (!title.trim()) {
@@ -157,6 +193,7 @@ const NoteDetailPage = () => {
 
     const savedRouteId = String(id);
     const saveId = ++latestSaveIdRef.current;
+    latestFetchGenRef.current += 1;
     const isCurrentSave = () =>
       activeRouteIdRef.current === savedRouteId && latestSaveIdRef.current === saveId;
     const submittedCategory = category;
@@ -187,7 +224,9 @@ const NoteDetailPage = () => {
           setCategory(updated.category);
         }
       }
+      latestFetchGenRef.current += 1;
       setConflictNote(null);
+      setVersionConflict(false);
       setSuccessMsg('Note saved successfully!');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (/** @type {unknown} */ err) {
@@ -204,6 +243,7 @@ const NoteDetailPage = () => {
   };
 
   const handleFetchLatest = async () => {
+    if (saving || fetchingLatest) return;
     const fetchedRouteId = String(id);
     const visitGen = editorVisitRef.current;
     const fetchGen = ++latestFetchGenRef.current;
@@ -226,7 +266,6 @@ const NoteDetailPage = () => {
         return;
       }
       setConflictNote(latest);
-      setVersionConflict(false);
     } catch (err) {
       if (!isCurrentFetch()) return;
       setError(getErrorMessage(err, 'Failed to fetch latest note'));
@@ -238,7 +277,7 @@ const NoteDetailPage = () => {
   };
 
   const handleConfirmReconciliation = () => {
-    if (!conflictNote || saving) return;
+    if (!conflictNote || saving || fetchingLatest) return;
     if (!Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0) {
       setError('The latest server note did not provide a valid revision.');
       return;
@@ -251,7 +290,7 @@ const NoteDetailPage = () => {
   };
 
   const handleUseServerNote = () => {
-    if (!conflictNote || saving) return;
+    if (!conflictNote || saving || fetchingLatest) return;
     applyNoteToEditor(conflictNote);
     setConflictNote(null);
     setVersionConflict(false);
@@ -387,7 +426,7 @@ const NoteDetailPage = () => {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={saving || !hasRevision}
+            disabled={saving || fetchingLatest || !hasRevision || hasUnresolvedConflict}
           >
             <Save size={15} strokeWidth={1.75} />
             <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -401,16 +440,16 @@ const NoteDetailPage = () => {
         </div>
       )}
 
-      {error && (
+      {(error || (versionConflict && !conflictNote)) && (
         <div role="alert" className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <span>{error}</span>
+          <span>{error || 'Version conflict unresolved. Fetch the latest note to reconcile before saving.'}</span>
           {versionConflict && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleFetchLatest}
-              disabled={fetchingLatest}
+              disabled={fetchingLatest || saving}
             >
               <RefreshCw size={14} strokeWidth={1.75} className={fetchingLatest ? 'animate-spin' : ''} />
               <span>{fetchingLatest ? 'Fetching Latest...' : 'Fetch Latest Note'}</span>
@@ -427,7 +466,7 @@ const NoteDetailPage = () => {
                 Latest Server Version (Revision {conflictNote.revision ?? 'unknown'})
               </h2>
               <p className="text-xs text-muted">
-                Your local draft has been preserved below. Review the server changes, adjust your draft if needed, and click Save Changes—or load the server version instead.
+                Your local draft has been preserved below. Review the server changes, adjust your draft if needed, and select &quot;Keep Draft &amp; Use Revision {conflictNote.revision ?? '?'}&quot; before saving—or load the server version instead.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -436,7 +475,7 @@ const NoteDetailPage = () => {
                 variant="primary"
                 size="sm"
                 onClick={handleConfirmReconciliation}
-                disabled={saving || !Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0}
+                disabled={saving || fetchingLatest || !Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0}
               >
                 Keep Draft &amp; Use Revision {conflictNote.revision ?? '?'}
               </Button>
@@ -445,7 +484,7 @@ const NoteDetailPage = () => {
                 variant="secondary"
                 size="sm"
                 onClick={handleUseServerNote}
-                disabled={saving}
+                disabled={saving || fetchingLatest}
               >
                 Use Server Version
               </Button>
@@ -471,7 +510,7 @@ const NoteDetailPage = () => {
             </p>
             <div className="text-muted whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
               <span className="font-medium text-primary">Full server content:</span>{' '}
-              {truncateText(conflictNote.content, Number.MAX_SAFE_INTEGER) || '(empty)'}
+              {formatServerContentWithLinks(conflictNote.content) || '(empty)'}
             </div>
           </div>
         </div>
