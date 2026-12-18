@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import * as notesService from '../services/notesService';
+import { getErrorMessage } from '../utils/helpers';
 
 /**
  * @typedef {import('../services/notesService').NoteItem} NoteItem
@@ -20,23 +21,24 @@ import * as notesService from '../services/notesService';
  *   error: string | null,
  *   clearError: () => void,
  *   fetchNotes: (params?: NoteListParams) => Promise<NoteItem[]>,
- *   createNote: (data: CreateNoteRequest) => Promise<NoteItem | undefined>,
+ *   createNote: (data: CreateNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
  *   updateNote: (id: number | string, data: UpdateNoteRequest) => Promise<NoteItem | undefined>,
  *   deleteNote: (id: number | string) => Promise<void>,
  *   togglePin: (id: number | string, currentPinStatus: boolean | number) => Promise<NoteItem | undefined>,
  *   toggleFavorite: (id: number | string, currentFavoriteStatus: boolean | number) => Promise<NoteItem | undefined>,
- *   importNoteFile: (payload: ImportNoteRequest) => Promise<NoteItem | undefined>,
+ *   importNoteFile: (payload: ImportNoteRequest, expectedUserId?: number | string) => Promise<NoteItem | undefined>,
  * }}
  */
 export const useNotes = () => {
-  const [notes, setNotes] = useState([]);
+  const [notes, setNotes] = useState(/** @type {NoteItem[]} */ ([]));
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [fetchLoading, setFetchLoading] = useState(false);
   const [pendingMutations, setPendingMutations] = useState(0);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(/** @type {string | null} */ (null));
   const latestFetchIdRef = useRef(0);
   const loading = fetchLoading || pendingMutations > 0;
 
+  /** @param {NoteListParams} [params] */
   const fetchNotes = useCallback(async (params = {}) => {
     const requestId = ++latestFetchIdRef.current;
     setFetchLoading(true);
@@ -52,8 +54,7 @@ export const useNotes = () => {
       return data;
     } catch (err) {
       if (requestId === latestFetchIdRef.current) {
-        const msg = err.response?.data?.message || err.message || 'Failed to fetch notes';
-        setError(msg);
+        setError(getErrorMessage(err, 'Failed to fetch notes'));
       }
       throw err;
     } finally {
@@ -66,48 +67,64 @@ export const useNotes = () => {
   /** @type {() => void} */
   const clearError = useCallback(() => setError(null), []);
 
-  const createNote = async (data) => {
+  /** @param {CreateNoteRequest} data @param {number | string} [expectedUserId] */
+  const createNote = async (data, expectedUserId) => {
     setPendingMutations((c) => c + 1);
     try {
-      const response = await notesService.createNote(data);
+      const response = expectedUserId === undefined
+        ? await notesService.createNote(data)
+        : await notesService.createNote(data, expectedUserId);
       return response?.data?.data?.note;
+    } catch (error) {
+      throw error;
     } finally {
       setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
+  /** @param {number | string} id @param {UpdateNoteRequest} data */
   const updateNote = async (id, data) => {
     setPendingMutations((c) => c + 1);
     try {
       const response = await notesService.updateNote(id, data);
       return response?.data?.data?.note;
+    } catch (error) {
+      throw error;
     } finally {
       setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
+  /** @param {number | string} id */
   const deleteNote = async (id) => {
     setPendingMutations((c) => c + 1);
     try {
       await notesService.deleteNote(id);
+    } catch (error) {
+      throw error;
     } finally {
       setPendingMutations((c) => Math.max(0, c - 1));
     }
   };
 
-  const togglePin = async (id, currentPinStatus) => {
+  /** @param {number | string} id @param {boolean | number} currentPinStatus */
+  const togglePin = (id, currentPinStatus) => {
     return updateNote(id, { is_pinned: currentPinStatus ? 0 : 1 });
   };
 
-  const toggleFavorite = async (id, currentFavoriteStatus) => {
+  /** @param {number | string} id @param {boolean | number} currentFavoriteStatus */
+  const toggleFavorite = (id, currentFavoriteStatus) => {
     return updateNote(id, { is_favorite: currentFavoriteStatus ? 0 : 1 });
   };
 
-  const importNoteFile = async (payload) => {
+  /** @param {ImportNoteRequest} payload @param {number | string} [expectedUserId] */
+  const importNoteFile = async (payload, expectedUserId) => {
     setPendingMutations((c) => c + 1);
     try {
-      const response = await notesService.importNote(payload);
+      const response = await notesService.importNote(payload, expectedUserId);
       return response?.data?.data?.note;
+    } catch (error) {
+      throw error;
     } finally {
       setPendingMutations((c) => Math.max(0, c - 1));
     }

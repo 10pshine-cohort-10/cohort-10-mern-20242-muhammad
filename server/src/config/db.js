@@ -25,13 +25,13 @@ const pool = mysql.createPool({
  * Execute a SQL query using pool.execute (auto-prepared statement).
  * @template [T=import('mysql2/promise').QueryResult]
  * @param {string} sql
- * @param {Array<unknown>} params
+ * @param {Array<import('mysql2').ExecuteValues>} params
  * @returns {Promise<[T, import('mysql2/promise').FieldPacket[]]>}
  */
 async function query(sql, params) {
   try {
     const [rows, fields] = await pool.execute(sql, params);
-    return [rows, fields];
+    return [/** @type {T} */ (/** @type {unknown} */ (rows)), fields];
   } catch (err) {
     const dbErr = /** @type {DatabaseError} */ (err);
     logger.error(
@@ -40,6 +40,14 @@ async function query(sql, params) {
     );
     throw err;
   }
+}
+
+/** Run static DDL with the text protocol instead of a prepared statement.
+ * @param {string} sql
+ * @returns {Promise<[import('mysql2/promise').QueryResult, import('mysql2/promise').FieldPacket[]]>}
+ */
+function queryText(sql) {
+  return pool.query(sql);
 }
 
 /**
@@ -111,4 +119,4 @@ async function transaction(callback) {
   }
 }
 
-module.exports = { pool, query, testConnection, transaction };
+module.exports = { pool, query, queryText, testConnection, transaction };
