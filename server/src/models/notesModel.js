@@ -423,7 +423,7 @@ async function verifyNotesSchema() {
     );
     const triggerExists = /** @type {Array<{ TRIGGER_NAME: string }>} */ (triggerRows).length > 0;
     if (missing.length || !triggerExists) {
-      throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm run db:migrate before starting the API.`);
+      throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm --prefix server run db:migrate before starting the API.`);
     }
   } catch (err) {
     throw err;

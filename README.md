@@ -162,6 +162,14 @@ cd ../client
 npm install
 ```
 
+### Step 3: Run Notes Schema Migration (Setup & Upgrades)
+Before starting the API for the first time or after upgrading, run the schema migration from the `server` directory using database credentials permitted to alter `notes` and create the `notes_revision_guard` trigger (`DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development):
+```powershell
+cd server
+npm run db:migrate
+```
+*(API startup only runs read-only schema verification via `verifyNotesSchema()` and exits if the migration has not been applied.)*
+
 ---
 
 ## 6. Environment Variables
@@ -198,6 +206,7 @@ VITE_API_URL=http://localhost:5000/api
 | :--- | :--- |
 | `npm run dev` | Start backend in development mode with `nodemon` (`http://localhost:5000`) |
 | `npm start` | Start backend in production mode (`node server.js`) |
+| `npm run db:migrate` | Apply required `notes` columns and `notes_revision_guard` trigger before starting the API |
 | `npm run db:test` | Verify MySQL connection pool and execute sample CRUD transaction |
 
 ### Frontend (`notes-app/client`)
