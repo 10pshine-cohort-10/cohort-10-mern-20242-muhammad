@@ -13,6 +13,7 @@
     "test:unit": "cross-env NODE_ENV=test mocha \"tests/unit/**/*.test.js\" --exit",
     "test:integration": "cross-env NODE_ENV=test mocha \"tests/integration/**/*.test.js\" --exit",
     "db:test": "node scripts/testDb.js",
+    "db:migrate": "node scripts/migrateNotesSchema.js",
     "typecheck": "tsc --project tsconfig.typecheck.json",
     "coverage": "cross-env NODE_ENV=test nyc --reporter=lcov --reporter=text mocha \"tests/unit/**/*.test.js\" \"tests/integration/**/*.test.js\" --exit"
   },
