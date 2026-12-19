@@ -429,7 +429,27 @@ async function verifyNotesSchema() {
       []
     );
     const triggerExists = /** @type {Array<{ TRIGGER_NAME: string }>} */ (triggerRows).length > 0;
-    if (missing.length || !triggerExists) {
+    let canInspectTriggers = triggerExists;
+    if (!triggerExists) {
+      const [privRows] = await query(
+        `SELECT 1 AS has_priv
+         FROM INFORMATION_SCHEMA.USER_PRIVILEGES
+         WHERE PRIVILEGE_TYPE IN ('TRIGGER', 'SUPER')
+         UNION ALL
+         SELECT 1 AS has_priv
+         FROM INFORMATION_SCHEMA.SCHEMA_PRIVILEGES
+         WHERE TABLE_SCHEMA = DATABASE() AND PRIVILEGE_TYPE = 'TRIGGER'
+         UNION ALL
+         SELECT 1 AS has_priv
+         FROM INFORMATION_SCHEMA.TABLE_PRIVILEGES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notes' AND PRIVILEGE_TYPE = 'TRIGGER'
+         LIMIT 1`,
+        []
+      );
+      canInspectTriggers = /** @type {Array<{ has_priv: number }>} */ (privRows).length > 0;
+    }
+
+    if (missing.length || (canInspectTriggers && !triggerExists)) {
       throw new Error(`Notes schema is not migrated (missing columns: ${missing.join(', ') || 'none'}; revision trigger: ${triggerExists ? 'present' : 'missing'}). Run npm --prefix server run db:migrate before starting the API.`);
     }
   } catch (err) {

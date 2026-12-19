@@ -190,13 +190,16 @@ VITE_API_URL=http://localhost:5000/api
 ```
 
 ### Run Notes Schema Migration (Setup & Upgrades)
-After configuring `server/.env` (with `DB_HOST`, `DB_PORT`, `DB_NAME`, and credentials permitted to alter `notes` and create `notes_revision_guard`—such as `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development), run the migration before starting the API:
+After configuring `server/.env` (with `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TEST_NAME`, and credentials permitted to alter `notes` and create `notes_revision_guard`—such as `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development), run the migration before starting the API (and also in test mode for an existing `DB_TEST_NAME` database before running integration tests):
 ```powershell
-# From client/ (Step 2), enter server/ and run the migration
+# From client/ (Step 2), enter server/ and run the migration for DB_NAME
 cd ../server
 npm run db:migrate
+
+# Also migrate an existing DB_TEST_NAME database before running integration tests
+$env:NODE_ENV="test"; npm run db:migrate; Remove-Item Env:NODE_ENV
 ```
-*(API startup only runs read-only schema verification via `verifyNotesSchema()` and exits if the migration has not been applied.)*
+*(API startup only runs read-only schema verification via `verifyNotesSchema()` using the serving account, which only requires DML privileges when `db:migrate` is run separately with migration credentials.)*
 
 ---
 

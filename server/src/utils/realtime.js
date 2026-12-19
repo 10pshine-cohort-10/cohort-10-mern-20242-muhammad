@@ -12,6 +12,8 @@ emitter.setMaxListeners(100);
  * @property {{ auth?: { token?: string, userId?: number|string }, query?: { userId?: number|string }, headers?: { cookie?: string } }} [handshake]
  * @property {{ userId?: number|string }} [user]
  * @property {(room: string) => void} join
+ * @property {(event: string, listener: () => void) => void} [on]
+ * @property {(close?: boolean) => void} [disconnect]
  */
 
 /**
@@ -37,33 +39,41 @@ function extractCookie(cookieHeader, name) {
   for (const part of parts) {
     const [rawKey, ...rest] = part.trim().split('=');
     if (rawKey === name) {
-      return decodeURIComponent(rest.join('='));
+      try {
+        return decodeURIComponent(rest.join('='));
+      } catch {
+        return null;
+      }
     }
   }
   return null;
 }
 
 /**
- * Resolve an authenticated user ID from a Socket.IO connection.
+ * Resolve an authenticated session from a Socket.IO connection.
  * Never trusts client-supplied userId handshake values without a verified JWT.
  * @param {RealtimeSocket} socket
- * @returns {number | null}
+ * @returns {{ userId: number, exp?: number } | null}
  */
-function resolveAuthenticatedUserId(socket) {
+function resolveAuthenticatedSession(socket) {
   if (socket.user?.userId !== undefined) {
     const id = Number(socket.user.userId);
-    if (Number.isSafeInteger(id) && id > 0) return id;
+    if (Number.isSafeInteger(id) && id > 0) return { userId: id };
   }
 
-  const token =
-    (typeof socket.handshake?.auth?.token === 'string' && socket.handshake.auth.token) ||
-    extractCookie(socket.handshake?.headers?.cookie, 'token');
-  if (!token) return null;
-
   try {
-    const decoded = /** @type {{ userId?: number | string }} */ (authService.verifyToken(token));
+    const token =
+      (typeof socket.handshake?.auth?.token === 'string' && socket.handshake.auth.token) ||
+      extractCookie(socket.handshake?.headers?.cookie, 'token');
+    if (!token) return null;
+
+    const decoded = /** @type {{ userId?: number | string, exp?: number }} */ (authService.verifyToken(token));
     const id = Number(decoded?.userId);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    return {
+      userId: id,
+      exp: typeof decoded.exp === 'number' ? decoded.exp : undefined,
+    };
   } catch {
     return null;
   }
@@ -87,11 +97,27 @@ function setIoInstance(io) {
   ioInstance = io;
   if (io && typeof io.on === 'function') {
     io.on('connection', (socket) => {
-      const userId = resolveAuthenticatedUserId(socket);
-      if (userId) {
-        socket.join(getUserRoom(userId));
-        logger.debug({ event: 'socket.connected', userId }, 'Socket.IO client joined user room');
+      const session = resolveAuthenticatedSession(socket);
+      if (!session) {
+        socket.disconnect?.(true);
+        return;
       }
+
+      if (session.exp !== undefined) {
+        const remainingMs = session.exp * 1000 - Date.now();
+        if (remainingMs <= 0) {
+          socket.disconnect?.(true);
+          return;
+        }
+        const timer = setTimeout(() => {
+          socket.disconnect?.(true);
+        }, Math.min(remainingMs, 2147483647));
+        if (typeof timer.unref === 'function') timer.unref();
+        socket.on?.('disconnect', () => clearTimeout(timer));
+      }
+
+      socket.join(getUserRoom(session.userId));
+      logger.debug({ event: 'socket.connected', userId: session.userId }, 'Socket.IO client joined user room');
     });
   }
 }

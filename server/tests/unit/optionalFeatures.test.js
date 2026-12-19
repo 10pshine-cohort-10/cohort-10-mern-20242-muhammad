@@ -185,6 +185,58 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(verifiedSocket.join.calledOnceWithExactly('user:42')).to.equal(true);
     });
 
+    it('rejects malformed cookie encoding without throwing and disconnects expired tokens', () => {
+      let connectionHandler;
+      const mockIo = {
+        on: sinon.spy((event, cb) => {
+          if (event === 'connection') connectionHandler = cb;
+        }),
+      };
+      realtime.setIoInstance(mockIo);
+
+      const malformedSocket = {
+        handshake: { headers: { cookie: 'token=%' } },
+        join: sinon.spy(),
+        disconnect: sinon.spy(),
+      };
+      expect(() => connectionHandler(malformedSocket)).to.not.throw();
+      expect(malformedSocket.join.called).to.equal(false);
+      expect(malformedSocket.disconnect.calledOnceWithExactly(true)).to.equal(true);
+
+      sinon.stub(authService, 'verifyToken').returns({
+        userId: 42,
+        email: 'a@b.com',
+        exp: Math.floor(Date.now() / 1000) - 60,
+      });
+      const expiredSocket = {
+        handshake: { auth: { token: 'expired-jwt' } },
+        join: sinon.spy(),
+        disconnect: sinon.spy(),
+      };
+      connectionHandler(expiredSocket);
+      expect(expiredSocket.join.called).to.equal(false);
+      expect(expiredSocket.disconnect.calledOnceWithExactly(true)).to.equal(true);
+    });
+
+    it('allows verifyNotesSchema to succeed for CRUD-only serving accounts without TRIGGER privilege', async () => {
+      try {
+        const execStub = sinon.stub(db.pool, 'execute');
+        execStub.onCall(0).resolves([[
+          { COLUMN_NAME: 'category' },
+          { COLUMN_NAME: 'tags' },
+          { COLUMN_NAME: 'is_favorite' },
+          { COLUMN_NAME: 'revision' },
+        ], []]);
+        execStub.onCall(1).resolves([[], []]); // INFORMATION_SCHEMA.TRIGGERS invisible without TRIGGER priv
+        execStub.onCall(2).resolves([[], []]); // No TRIGGER/SUPER privilege
+
+        await notesModel.verifyNotesSchema();
+        expect(execStub.callCount).to.equal(3);
+      } catch (error) {
+        throw error;
+      }
+    });
+
     it('does not fail committed note persistence when a realtime subscriber throws synchronously', async () => {
       let unsub = () => {};
       try {
