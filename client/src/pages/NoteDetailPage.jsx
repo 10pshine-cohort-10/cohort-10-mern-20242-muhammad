@@ -297,6 +297,10 @@ const NoteDetailPage = () => {
 
   const handleUseServerNote = () => {
     if (!conflictNote || saving || fetchingLatest) return;
+    if (!Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0) {
+      setError('The latest server note did not provide a valid revision.');
+      return;
+    }
     applyNoteToEditor(conflictNote);
     setConflictNote(null);
     setVersionConflict(false);
@@ -484,7 +488,7 @@ const NoteDetailPage = () => {
                 variant="secondary"
                 size="sm"
                 onClick={handleUseServerNote}
-                disabled={saving || fetchingLatest}
+                disabled={saving || fetchingLatest || !Number.isSafeInteger(conflictNote.revision) || Number(conflictNote.revision) <= 0}
               >
                 Use Server Version
               </Button>

@@ -140,6 +140,40 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       }
     });
 
+    it('preserves unchanged imported metadata like <draft> when updating note content', async () => {
+      try {
+        const storedNote = {
+          id: 504,
+          user_id: 10,
+          title: '<draft>',
+          content: '<p>Old</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+          revision: 1,
+        };
+        sinon.stub(notesModel, 'findById').withArgs(504, 10).resolves(storedNote);
+        const updateStub = sinon.stub(notesModel, 'update').resolves({ ...storedNote, content: '<p>New</p>', revision: 2 });
+
+        await notesService.updateNote(504, 10, {
+          title: '<draft>',
+          content: '<p>New</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+          expected_revision: 1,
+        });
+
+        expect(updateStub.calledOnce).to.equal(true);
+        expect(updateStub.firstCall.args[2]).to.deep.equal({
+          title: '<draft>',
+          content: '<p>New</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+        });
+      } catch (error) {
+        throw error;
+      }
+    });
+
     it('rejects unsupported file extensions (.exe) with 400 AppError', () => {
       let caught;
       try {

@@ -242,16 +242,22 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
   try {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
+    const existingNote = /** @type {import('../models/notesModel').NoteRow} */ (note);
 
     /** @type {Record<string, unknown>} */
     const fields = {};
 
     if (title !== undefined) {
-      const cleanTitle = sanitizePlainText(title);
-      if (!cleanTitle) {
-        throw new AppError('Title cannot be empty', 400, 'VALIDATION_ERROR');
+      const trimmedTitle = String(title).trim();
+      if (trimmedTitle === existingNote.title && trimmedTitle) {
+        fields.title = existingNote.title;
+      } else {
+        const cleanTitle = sanitizePlainText(title);
+        if (!cleanTitle) {
+          throw new AppError('Title cannot be empty', 400, 'VALIDATION_ERROR');
+        }
+        fields.title = cleanTitle;
       }
-      fields.title = cleanTitle;
     }
 
     if (content !== undefined) {
@@ -259,11 +265,17 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     }
 
     if (category !== undefined) {
-      fields.category = sanitizePlainText(category) || 'General';
+      const trimmedCategory = String(category).trim();
+      fields.category = trimmedCategory === existingNote.category
+        ? existingNote.category
+        : sanitizePlainText(category) || 'General';
     }
 
     if (tags !== undefined) {
-      fields.tags = normalizeTags(tags);
+      const trimmedTags = typeof tags === 'string' ? tags.trim() : undefined;
+      fields.tags = trimmedTags !== undefined && trimmedTags === existingNote.tags
+        ? existingNote.tags
+        : normalizeTags(tags);
     }
 
     if (is_pinned !== undefined) {
