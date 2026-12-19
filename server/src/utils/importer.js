@@ -124,10 +124,10 @@ function parseTextOrMdFile(content) {
 
 /**
  * Parse and sanitize an uploaded/imported file payload.
- * @param {{ filename: string, content: string, category?: string, tags?: string }} payload
+ * @param {{ filename: string, content: string, category?: string, tags?: string, literal?: boolean }} payload
  * @returns {{ title: string, content: string, category: string, tags: string }}
  */
-function parseImportedFile({ filename, content, category, tags }) {
+function parseImportedFile({ filename, content, category, tags, literal = false }) {
   const ext = getExtension(filename);
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
     throw new AppError(
@@ -146,7 +146,9 @@ function parseImportedFile({ filename, content, category, tags }) {
   let rawCategory = category || 'General';
   let rawTags = tags || '';
 
-  if (ext === '.json') {
+  if (literal) {
+    rawHtml = plainTextToHtml(String(content));
+  } else if (ext === '.json') {
     const jsonParsed = parseJsonFile(content, rawTitle, rawCategory, rawTags);
     rawTitle = jsonParsed.rawTitle;
     rawHtml = jsonParsed.rawHtml;

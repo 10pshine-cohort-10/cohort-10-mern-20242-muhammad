@@ -456,14 +456,15 @@ async function exportNote(noteId, userId, format = 'txt') {
  * Import a note from uploaded text/markdown filename and content.
  * @param {number} userId
  * @param {{ filename?: string, content?: string }} payload
+ * @param {{ literal?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function importNote(userId, { filename, content }) {
+async function importNote(userId, { filename, content }, { literal = false } = {}) {
   try {
     if (typeof filename !== 'string' || typeof content !== 'string') {
       throw new AppError('Imported filename and content are required', 400, 'VALIDATION_ERROR');
     }
-    const parsed = parseImportedFile({ filename, content });
+    const parsed = parseImportedFile({ filename, content, literal });
     return await createNote(userId, {
       title: parsed.title,
       content: parsed.content,

@@ -27,32 +27,47 @@ const isVersionConflictError = (err) => {
 };
 
 /**
- * Convert HTML to plain text while preserving link destinations beside each link label.
+ * Convert HTML to plain text via DOM traversal while preserving link destinations beside each link label.
  * @param {string | null | undefined} html
  * @returns {string}
  */
 const formatServerContentWithLinks = (html) => {
   if (!html) return '';
-  const safeMarkup = DOMPurify.sanitize(html, {
+  const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['p', 'br', 'a', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'div', 'strong', 'em', 's', 'code'],
-    ALLOWED_ATTR: ['href'],
-  });
-  const separatedMarkup = safeMarkup
-    .replace(/<br\s*\/?\s*>/gi, '\n')
-    .replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|pre)\s*>/gi, '\n')
-    .replace(/<(p|div|li|h1|h2|h3|h4|blockquote|pre)(?:\s[^>]*)?>/gi, '');
-  const fragment = DOMPurify.sanitize(separatedMarkup, {
-    ALLOWED_TAGS: ['a'],
     ALLOWED_ATTR: ['href'],
     RETURN_DOM_FRAGMENT: true,
   });
-  fragment.querySelectorAll('a[href]').forEach((anchor) => {
-    const href = anchor.getAttribute('href');
-    if (href) {
-      anchor.appendChild(document.createTextNode(` (${href})`));
+  const blockTags = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'PRE']);
+  /** @type {string[]} */
+  const chunks = [];
+
+  /** @param {Node} node */
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      chunks.push(node.textContent || '');
+      return;
     }
-  });
-  return (fragment.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    if (node.nodeType !== 1 && node.nodeType !== 11) return;
+    const el = /** @type {Element} */ (node);
+    const tag = el.tagName ? el.tagName.toUpperCase() : '';
+    if (tag === 'BR') {
+      chunks.push('\n');
+      return;
+    }
+    Array.from(node.childNodes).forEach(walk);
+    if (tag === 'A') {
+      const href = el.getAttribute('href');
+      if (href) {
+        chunks.push(` (${href})`);
+      }
+    } else if (blockTags.has(tag)) {
+      chunks.push('\n');
+    }
+  };
+
+  walk(fragment);
+  return chunks.join('').replace(/\n{3,}/g, '\n\n').trim();
 };
 
 const NoteDetailPage = () => {

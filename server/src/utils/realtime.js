@@ -143,7 +143,19 @@ function emitNoteEvent(userId, eventName, payload) {
   };
 
   try {
-    emitter.emit(room, eventData);
+    const listeners = /** @type {Array<(event: RealtimeEvent) => unknown>} */ (emitter.listeners(room));
+    for (const listener of listeners) {
+      try {
+        const result = listener(eventData);
+        if (result && typeof (/** @type {{ catch?: unknown }} */ (result)).catch === 'function') {
+          /** @type {Promise<unknown>} */ (result).catch((/** @type {unknown} */ err) => {
+            logger.warn({ err, eventName, userId }, 'Async realtime subscriber failed');
+          });
+        }
+      } catch (err) {
+        logger.warn({ err, eventName, userId }, 'Failed to emit realtime note event');
+      }
+    }
 
     if (ioInstance && typeof ioInstance.to === 'function') {
       ioInstance.to(room).emit(eventName, eventData);

@@ -114,6 +114,17 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(parsed.content).to.equal('<p>{"env":"prod","retries":3}</p>');
     });
 
+    it('preserves literal source text when literal mode is enabled on legacy imports', () => {
+      const parsed = parseImportedFile({
+        filename: 'broken.json',
+        content: '{not valid json',
+        literal: true,
+      });
+
+      expect(parsed.title).to.equal('broken');
+      expect(parsed.content).to.equal('<p>{not valid json</p>');
+    });
+
     it('rejects unsupported file extensions (.exe) with 400 AppError', () => {
       let caught;
       try {
@@ -251,21 +262,27 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       }
     });
 
-    it('does not fail committed note persistence when a realtime subscriber throws synchronously', async () => {
-      let unsub = () => {};
+    it('does not fail committed note persistence when a realtime subscriber throws synchronously or rejects asynchronously', async () => {
+      let unsubSync = () => {};
+      let unsubAsync = () => {};
       try {
-        unsub = realtime.subscribeUser(10, () => {
+        unsubSync = realtime.subscribeUser(10, () => {
           throw new Error('subscriber failure');
+        });
+        unsubAsync = realtime.subscribeUser(10, async () => {
+          throw new Error('async subscriber failure');
         });
         const created = { id: 502, user_id: 10, title: 'Persisted Note' };
         sinon.stub(notesModel, 'create').resolves(created);
 
         const result = await notesService.createNote(10, { title: 'Persisted Note', content: '<p>Saved</p>' });
         expect(result).to.deep.equal(created);
+        await new Promise((resolve) => setImmediate(resolve));
       } catch (error) {
         throw error;
       } finally {
-        unsub();
+        unsubSync();
+        unsubAsync();
       }
     });
   });
