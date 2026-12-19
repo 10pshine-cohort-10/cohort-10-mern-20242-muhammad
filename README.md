@@ -197,7 +197,7 @@ cd ../server
 npm run db:migrate
 
 # Also migrate an existing DB_TEST_NAME database before running integration tests
-$env:NODE_ENV="test"; npm run db:migrate; Remove-Item Env:NODE_ENV
+$previousNodeEnv = $env:NODE_ENV; $env:NODE_ENV="test"; npm run db:migrate; $env:NODE_ENV = $previousNodeEnv
 ```
 *(API startup only runs read-only schema verification via `verifyNotesSchema()` using the serving account, which only requires DML privileges when `db:migrate` is run separately with migration credentials.)*
 

@@ -161,11 +161,18 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
     });
 
     it('does not join a user room from unverified handshake userId and requires a verified token', () => {
+      /** @type {((socket: import('../../src/utils/realtime').RealtimeSocket) => void) | undefined} */
       let connectionHandler;
       const mockIo = {
-        on: sinon.spy((event, cb) => {
-          if (event === 'connection') connectionHandler = cb;
-        }),
+        on: sinon.spy(
+          /**
+           * @param {'connection'} event
+           * @param {(socket: import('../../src/utils/realtime').RealtimeSocket) => void} cb
+           */
+          (event, cb) => {
+            if (event === 'connection') connectionHandler = cb;
+          }
+        ),
       };
       realtime.setIoInstance(mockIo);
 
@@ -186,11 +193,18 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
     });
 
     it('rejects malformed cookie encoding without throwing and disconnects expired tokens', () => {
+      /** @type {((socket: import('../../src/utils/realtime').RealtimeSocket) => void) | undefined} */
       let connectionHandler;
       const mockIo = {
-        on: sinon.spy((event, cb) => {
-          if (event === 'connection') connectionHandler = cb;
-        }),
+        on: sinon.spy(
+          /**
+           * @param {'connection'} event
+           * @param {(socket: import('../../src/utils/realtime').RealtimeSocket) => void} cb
+           */
+          (event, cb) => {
+            if (event === 'connection') connectionHandler = cb;
+          }
+        ),
       };
       realtime.setIoInstance(mockIo);
 

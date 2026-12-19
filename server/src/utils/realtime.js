@@ -10,7 +10,7 @@ emitter.setMaxListeners(100);
 /**
  * @typedef {Object} RealtimeSocket
  * @property {{ auth?: { token?: string, userId?: number|string }, query?: { userId?: number|string }, headers?: { cookie?: string } }} [handshake]
- * @property {{ userId?: number|string }} [user]
+ * @property {{ userId?: number|string, exp?: number }} [user]
  * @property {(room: string) => void} join
  * @property {(event: string, listener: () => void) => void} [on]
  * @property {(close?: boolean) => void} [disconnect]
@@ -56,9 +56,11 @@ function extractCookie(cookieHeader, name) {
  * @returns {{ userId: number, exp?: number } | null}
  */
 function resolveAuthenticatedSession(socket) {
-  if (socket.user?.userId !== undefined) {
+  if (socket.user?.userId !== undefined && typeof socket.user.exp === 'number') {
     const id = Number(socket.user.userId);
-    if (Number.isSafeInteger(id) && id > 0) return { userId: id };
+    if (Number.isSafeInteger(id) && id > 0) {
+      return { userId: id, exp: socket.user.exp };
+    }
   }
 
   try {
