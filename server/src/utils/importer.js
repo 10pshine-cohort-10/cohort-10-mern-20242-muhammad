@@ -69,15 +69,18 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
     throw new AppError('Invalid JSON file content', 400, 'INVALID_JSON_IMPORT');
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new AppError('JSON import must contain a note object', 400, 'INVALID_JSON_IMPORT');
+  // Preserve non-note JSON payloads (arrays or objects without note content) as literal text.
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || typeof parsed.content !== 'string' || !parsed.content.trim()) {
+    return {
+      rawTitle: fallbackTitle,
+      rawHtml: plainTextToHtml(typeof content === 'string' ? content : JSON.stringify(parsed, null, 2)),
+      rawCategory: fallbackCategory,
+      rawTags: fallbackTags,
+    };
   }
 
-  let htmlContent = '';
-  if (parsed.content) {
-    const contentStr = String(parsed.content);
-    htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
-  }
+  const contentStr = String(parsed.content);
+  const htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
 
   let parsedTags = fallbackTags;
   if (Array.isArray(parsed.tags)) {

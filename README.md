@@ -144,7 +144,10 @@ notes-app/
 From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# Using the MySQL CLI from PowerShell:
+# Using XAMPP MySQL CLI from PowerShell:
+Get-Content database/schema.sql | & "C:\xampp\mysql\bin\mysql.exe" -u root -p
+
+# Or if mysql is on your PATH (or after adding C:\xampp\mysql\bin to PATH):
 Get-Content database/schema.sql | mysql -u root -p
 ```
 
@@ -186,6 +189,15 @@ Copy `client/.env.example` to `client/.env`:
 VITE_API_URL=http://localhost:5000/api
 ```
 
+### Run Notes Schema Migration (Setup & Upgrades)
+After configuring `server/.env` (with `DB_HOST`, `DB_PORT`, `DB_NAME`, and credentials permitted to alter `notes` and create `notes_revision_guard`—such as `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development), run the migration before starting the API:
+```powershell
+# From client/ (Step 2), enter server/ and run the migration
+cd ../server
+npm run db:migrate
+```
+*(API startup only runs read-only schema verification via `verifyNotesSchema()` and exits if the migration has not been applied.)*
+
 ---
 
 ## 7. Frontend and Backend Commands
@@ -195,6 +207,7 @@ VITE_API_URL=http://localhost:5000/api
 | :--- | :--- |
 | `npm run dev` | Start backend in development mode with `nodemon` (`http://localhost:5000`) |
 | `npm start` | Start backend in production mode (`node server.js`) |
+| `npm run db:migrate` | Apply required `notes` columns and `notes_revision_guard` trigger before starting the API |
 | `npm run db:test` | Verify MySQL connection pool and execute sample CRUD transaction |
 
 ### Frontend (`notes-app/client`)

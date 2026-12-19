@@ -54,10 +54,11 @@ app.get('/api/health', (req, res) => {
 });
 
 // Mount Routes
+const { router: notesRouter, versionedRouter: notesV2Router } = require('./routes/notesRoutes');
 app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/notes', require('./routes/notesRoutes'));
+app.use('/api/notes', notesRouter);
 // Versioned note writes enforce expected revisions and account ownership headers.
-app.use('/api/v2/notes', require('./routes/notesRoutes'));
+app.use('/api/v2/notes', notesV2Router);
 app.use('/api/users', require('./routes/userRoutes'));
 
 // 404 handler

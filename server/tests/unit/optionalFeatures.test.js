@@ -5,6 +5,7 @@ const sinon = require('sinon');
 const { exportNoteDocument, formatNoteAsTxt, formatNoteAsPdf } = require('../../src/utils/exporter');
 const { parseImportedFile } = require('../../src/utils/importer');
 const realtime = require('../../src/utils/realtime');
+const authService = require('../../src/services/authService');
 const notesService = require('../../src/services/notesService');
 const notesModel = require('../../src/models/notesModel');
 const db = require('../../src/config/db');
@@ -103,6 +104,16 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(parsed.content).to.equal('<p>Safe JSON body</p>');
     });
 
+    it('preserves non-note JSON payloads as literal text instead of rejecting or using a placeholder', () => {
+      const parsed = parseImportedFile({
+        filename: 'config.json',
+        content: '{"env":"prod","retries":3}',
+      });
+
+      expect(parsed.title).to.equal('config');
+      expect(parsed.content).to.equal('<p>{"env":"prod","retries":3}</p>');
+    });
+
     it('rejects unsupported file extensions (.exe) with 400 AppError', () => {
       let caught;
       try {
@@ -146,6 +157,49 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       } finally {
         unsub10();
         unsub20();
+      }
+    });
+
+    it('does not join a user room from unverified handshake userId and requires a verified token', () => {
+      let connectionHandler;
+      const mockIo = {
+        on: sinon.spy((event, cb) => {
+          if (event === 'connection') connectionHandler = cb;
+        }),
+      };
+      realtime.setIoInstance(mockIo);
+
+      const unverifiedSocket = {
+        handshake: { auth: { userId: 10 }, query: { userId: 10 } },
+        join: sinon.spy(),
+      };
+      connectionHandler(unverifiedSocket);
+      expect(unverifiedSocket.join.called).to.equal(false);
+
+      sinon.stub(authService, 'verifyToken').returns({ userId: 42, email: 'a@b.com' });
+      const verifiedSocket = {
+        handshake: { auth: { token: 'valid-jwt', userId: 10 } },
+        join: sinon.spy(),
+      };
+      connectionHandler(verifiedSocket);
+      expect(verifiedSocket.join.calledOnceWithExactly('user:42')).to.equal(true);
+    });
+
+    it('does not fail committed note persistence when a realtime subscriber throws synchronously', async () => {
+      let unsub = () => {};
+      try {
+        unsub = realtime.subscribeUser(10, () => {
+          throw new Error('subscriber failure');
+        });
+        const created = { id: 502, user_id: 10, title: 'Persisted Note' };
+        sinon.stub(notesModel, 'create').resolves(created);
+
+        const result = await notesService.createNote(10, { title: 'Persisted Note', content: '<p>Saved</p>' });
+        expect(result).to.deep.equal(created);
+      } catch (error) {
+        throw error;
+      } finally {
+        unsub();
       }
     });
   });
