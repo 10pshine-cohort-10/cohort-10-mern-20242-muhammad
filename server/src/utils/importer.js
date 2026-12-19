@@ -60,6 +60,17 @@ function plainTextToHtml(text) {
     .join('');
 }
 
+/**
+ * Convert literal text into escaped paragraphs without trimming, filtering blank lines, or heading conversion.
+ * @param {string} text
+ * @returns {string}
+ */
+function literalTextToHtml(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  if (lines.length === 0) return '<p>Imported note</p>';
+  return lines.map((line) => `<p>${escapeHtmlText(line)}</p>`).join('');
+}
+
 /** @param {string} content @param {string} fallbackTitle @param {string} fallbackCategory @param {string} fallbackTags */
 function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
   let parsed;
@@ -124,12 +135,12 @@ function parseTextOrMdFile(content) {
 
 /**
  * Parse and sanitize an uploaded/imported file payload.
- * @param {{ filename: string, content: string, category?: string, tags?: string, literal?: boolean }} payload
+ * @param {{ filename?: string, content: string, category?: string, tags?: string, literal?: boolean }} payload
  * @returns {{ title: string, content: string, category: string, tags: string }}
  */
-function parseImportedFile({ filename, content, category, tags, literal = false }) {
+function parseImportedFile({ filename = '', content, category, tags, literal = false }) {
   const ext = getExtension(filename);
-  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+  if (!literal && !ALLOWED_EXTENSIONS.includes(ext)) {
     throw new AppError(
       `Unsupported file format "${ext || 'unknown'}". Supported formats: .txt, .md, .html, .json`,
       400,
@@ -147,7 +158,7 @@ function parseImportedFile({ filename, content, category, tags, literal = false 
   let rawTags = tags || '';
 
   if (literal) {
-    rawHtml = plainTextToHtml(String(content));
+    rawHtml = literalTextToHtml(String(content));
   } else if (ext === '.json') {
     const jsonParsed = parseJsonFile(content, rawTitle, rawCategory, rawTags);
     rawTitle = jsonParsed.rawTitle;

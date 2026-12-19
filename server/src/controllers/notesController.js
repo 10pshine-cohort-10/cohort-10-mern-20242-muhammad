@@ -222,7 +222,9 @@ async function importNote(req, res, next) {
       throw new AppError('The signed-in account changed. Reload before importing this note.', 409, 'ACCOUNT_CHANGED');
     }
     const { filename, content } = req.body;
-    const isVersionedRoute = req.baseUrl === '/api/v2/notes';
+    const isVersionedRoute =
+      Boolean(/** @type {{ isVersionedNotesRoute?: boolean }} */ (req).isVersionedNotesRoute) ||
+      String(req.baseUrl || '').toLowerCase() === '/api/v2/notes';
     const note = await notesService.importNote(
       req.user.userId,
       { filename, content },

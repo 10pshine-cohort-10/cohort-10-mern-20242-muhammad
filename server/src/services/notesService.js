@@ -95,11 +95,12 @@ function toFlag(value) {
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
+ * @param {{ preSanitized?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }) {
+async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }, { preSanitized = false } = {}) {
   try {
-    const cleanTitle = sanitizePlainText(title);
+    const cleanTitle = preSanitized ? String(title || '').trim() : sanitizePlainText(title);
     if (!cleanTitle) {
       throw new AppError('Title is required and must contain readable text', 400, 'VALIDATION_ERROR');
     }
@@ -114,10 +115,10 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
     };
 
     if (category !== undefined) {
-      createPayload.category = sanitizePlainText(category) || 'General';
+      createPayload.category = (preSanitized ? String(category || '').trim() : sanitizePlainText(category)) || 'General';
     }
     if (tags !== undefined) {
-      createPayload.tags = normalizeTags(tags);
+      createPayload.tags = preSanitized ? String(tags || '').trim() : normalizeTags(tags);
     }
     if (is_favorite !== undefined) {
       createPayload.is_favorite = toFlag(is_favorite);
@@ -461,16 +462,24 @@ async function exportNote(noteId, userId, format = 'txt') {
  */
 async function importNote(userId, { filename, content }, { literal = false } = {}) {
   try {
-    if (typeof filename !== 'string' || typeof content !== 'string') {
+    if (typeof content !== 'string' || (!literal && typeof filename !== 'string')) {
       throw new AppError('Imported filename and content are required', 400, 'VALIDATION_ERROR');
     }
-    const parsed = parseImportedFile({ filename, content, literal });
-    return await createNote(userId, {
-      title: parsed.title,
-      content: parsed.content,
-      category: parsed.category,
-      tags: parsed.tags,
+    const parsed = parseImportedFile({
+      filename: typeof filename === 'string' ? filename : '',
+      content,
+      literal,
     });
+    return await createNote(
+      userId,
+      {
+        title: parsed.title,
+        content: parsed.content,
+        category: parsed.category,
+        tags: parsed.tags,
+      },
+      { preSanitized: true }
+    );
   } catch (err) {
     throw err;
   }

@@ -114,15 +114,30 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(parsed.content).to.equal('<p>{"env":"prod","retries":3}</p>');
     });
 
-    it('preserves literal source text when literal mode is enabled on legacy imports', () => {
+    it('preserves literal source text, blank lines, and indentation when literal mode is enabled on legacy imports', () => {
       const parsed = parseImportedFile({
-        filename: 'broken.json',
-        content: '{not valid json',
+        filename: 'broken.custom',
+        content: '# TODO\n\n  item',
         literal: true,
       });
 
       expect(parsed.title).to.equal('broken');
-      expect(parsed.content).to.equal('<p>{not valid json</p>');
+      expect(parsed.content).to.equal('<p># TODO</p><p></p><p>  item</p>');
+    });
+
+    it('preserves decoded angle brackets in imported filenames without double-stripping in importNote', async () => {
+      try {
+        const createStub = sinon.stub(notesModel, 'create').resolves({ id: 503, user_id: 10, title: '<draft>' });
+        await notesService.importNote(10, {
+          filename: '&lt;draft&gt;.txt',
+          content: 'Body text',
+        }, { literal: true });
+
+        expect(createStub.calledOnce).to.equal(true);
+        expect(createStub.firstCall.args[0].title).to.equal('<draft>');
+      } catch (error) {
+        throw error;
+      }
     });
 
     it('rejects unsupported file extensions (.exe) with 400 AppError', () => {
@@ -270,7 +285,11 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
           throw new Error('subscriber failure');
         });
         unsubAsync = realtime.subscribeUser(10, async () => {
-          throw new Error('async subscriber failure');
+          try {
+            throw new Error('async subscriber failure');
+          } catch (error) {
+            throw error;
+          }
         });
         const created = { id: 502, user_id: 10, title: 'Persisted Note' };
         sinon.stub(notesModel, 'create').resolves(created);
