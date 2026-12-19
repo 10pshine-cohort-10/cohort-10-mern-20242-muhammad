@@ -4,6 +4,15 @@ import { AlertTriangle } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
 
+/**
+ * @typedef {Object} ConfirmDeleteModalProps
+ * @property {boolean} [isOpen]
+ * @property {() => void} [onClose]
+ * @property {() => void} [onConfirm]
+ * @property {boolean} [isDeleting]
+ */
+
+/** @param {ConfirmDeleteModalProps} props */
 const ConfirmDeleteModal = ({ isOpen, onClose, onConfirm, isDeleting = false }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Delete Note">

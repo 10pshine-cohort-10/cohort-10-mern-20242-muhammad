@@ -8,7 +8,7 @@ import { useDebounce } from '../../hooks/useDebounce';
  */
 
 /**
- * @typedef {'newest' | 'oldest' | 'created_desc'} SearchSortOption
+ * @typedef {'newest' | 'oldest' | 'updated_asc' | 'created_desc' | 'created_asc' | 'title'} SearchSortOption
  */
 
 /**
@@ -33,7 +33,7 @@ import { useDebounce } from '../../hooks/useDebounce';
  */
 const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
+  const [sortBy, setSortBy] = useState(/** @type {SearchSortOption} */ ('newest'));
   const pinnedOnly = activeFilter === 'pinned';
   const favoriteOnly = activeFilter === 'favorite';
 
@@ -91,7 +91,7 @@ const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => 
           <select
             id="sort-select"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={(e) => setSortBy(/** @type {SearchSortOption} */ (e.target.value))}
             className="border border-subtle rounded-lg px-3 py-2 text-sm bg-surface text-primary focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors duration-150"
           >
             <option value="newest" className="bg-surface text-primary">Newest First</option>

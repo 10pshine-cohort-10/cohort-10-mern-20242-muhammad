@@ -5,6 +5,19 @@ import NoteCard from './NoteCard';
 import Spinner from '../common/Spinner';
 import Button from '../common/Button';
 
+/** @typedef {import('../../services/notesService').NoteItem} NoteItem */
+/**
+ * @typedef {Object} NoteListProps
+ * @property {NoteItem[]} [notes]
+ * @property {boolean} [loading]
+ * @property {(id: number | string) => void} [onDelete]
+ * @property {(id: number | string, current: boolean) => void} [onPin]
+ * @property {(id: number | string, current: boolean) => void} [onFavorite]
+ * @property {(id: number | string) => void} [onNoteClick]
+ * @property {() => void} [onCreateNote]
+ */
+
+/** @param {NoteListProps} props */
 const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, onNoteClick, onCreateNote }) => {
   if (loading) {
     return (
