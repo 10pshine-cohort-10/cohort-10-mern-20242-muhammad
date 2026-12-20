@@ -80,15 +80,18 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
     throw new AppError('Invalid JSON file content', 400, 'INVALID_JSON_IMPORT');
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new AppError('JSON import must contain a note object', 400, 'INVALID_JSON_IMPORT');
+  // Preserve non-note JSON payloads (arrays or objects without note content) as literal text.
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || typeof parsed.content !== 'string' || !parsed.content.trim()) {
+    return {
+      rawTitle: fallbackTitle,
+      rawHtml: literalTextToHtml(typeof content === 'string' ? content : JSON.stringify(parsed, null, 2)),
+      rawCategory: fallbackCategory,
+      rawTags: fallbackTags,
+    };
   }
 
-  let htmlContent = '';
-  if (parsed.content) {
-    const contentStr = String(parsed.content);
-    htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
-  }
+  const contentStr = String(parsed.content);
+  const htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
 
   let parsedTags = fallbackTags;
   if (Array.isArray(parsed.tags)) {
@@ -108,21 +111,27 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
 /** @param {string} content */
 function parseHtmlFile(content) {
   const str = String(content);
-  const lower = str.toLowerCase();
+  // Length-preserving ASCII-only lowercasing keeps character offsets aligned with `str`.
+  const asciiLower = str.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
   let rawTitle = null;
-  const openIdx = lower.indexOf('<h1');
-  if (openIdx >= 0) {
-    const nextChar = lower[openIdx + 3];
+  let searchFrom = 0;
+
+  while (searchFrom < asciiLower.length) {
+    const openIdx = asciiLower.indexOf('<h1', searchFrom);
+    if (openIdx < 0) break;
+    const nextChar = asciiLower[openIdx + 3];
     if (nextChar === '>' || nextChar === ' ' || nextChar === '\t' || nextChar === '\n' || nextChar === '\r') {
       const openEnd = str.indexOf('>', openIdx + 3);
-      if (openEnd >= 0) {
-        const closeIdx = lower.indexOf('</h1>', openEnd + 1);
-        if (closeIdx >= 0) {
-          rawTitle = str.slice(openEnd + 1, closeIdx);
-        }
+      if (openEnd < 0) break;
+      const closeIdx = asciiLower.indexOf('</h1>', openEnd + 1);
+      if (closeIdx >= 0) {
+        rawTitle = str.slice(openEnd + 1, closeIdx);
       }
+      break;
     }
+    searchFrom = openIdx + 3;
   }
+
   return {
     rawTitle,
     rawHtml: str,
