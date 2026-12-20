@@ -120,12 +120,19 @@ function parseHtmlFile(content) {
     const openIdx = asciiLower.indexOf('<h1', searchFrom);
     if (openIdx < 0) break;
     const nextChar = asciiLower[openIdx + 3];
-    if (nextChar === '>' || nextChar === ' ' || nextChar === '\t' || nextChar === '\n' || nextChar === '\r') {
+    if (
+      nextChar === '>' ||
+      nextChar === ' ' ||
+      nextChar === '\t' ||
+      nextChar === '\n' ||
+      nextChar === '\r' ||
+      nextChar === '\f'
+    ) {
       const openEnd = str.indexOf('>', openIdx + 3);
       if (openEnd < 0) break;
-      const closeIdx = asciiLower.indexOf('</h1>', openEnd + 1);
-      if (closeIdx >= 0) {
-        rawTitle = str.slice(openEnd + 1, closeIdx);
+      const relCloseIdx = asciiLower.slice(openEnd + 1).search(/<\/h1[\t\n\f\r ]*>/);
+      if (relCloseIdx >= 0) {
+        rawTitle = str.slice(openEnd + 1, openEnd + 1 + relCloseIdx);
       }
       break;
     }
