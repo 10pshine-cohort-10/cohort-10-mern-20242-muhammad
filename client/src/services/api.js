@@ -40,7 +40,11 @@ api.interceptors.response.use(
         window.location.href = '/login';
       }
     }
-    return Promise.reject(error instanceof Error ? error : new Error(error?.message || 'Request failed'));
+    const fallbackMessage =
+      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : 'Request failed';
+    return Promise.reject(error instanceof Error ? error : new Error(fallbackMessage));
   }
 );
 

@@ -36,6 +36,7 @@ const NoteDetailPage = () => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const hasRevision = Number.isSafeInteger(revision) && Number(revision) > 0;
 
   /** @type {React.MutableRefObject<string>} */
   const activeRouteIdRef = useRef(String(id));
@@ -96,7 +97,10 @@ const NoteDetailPage = () => {
    */
   const handleSave = async (e) => {
     e.preventDefault();
-    if (loadedNoteId !== String(id) || revision === null) return;
+    if (loadedNoteId !== String(id) || !hasRevision) {
+      setError('This API cannot safely save note revisions. Reconnect to a compatible API before saving.');
+      return;
+    }
     if (!title.trim()) {
       setError('Title cannot be empty');
       return;
@@ -119,7 +123,7 @@ const NoteDetailPage = () => {
         tags: tags.trim(),
         is_pinned: isPinned ? 1 : 0,
         is_favorite: isFavorite ? 1 : 0,
-        expected_revision: revision,
+        expected_revision: Number(revision),
       };
 
       const response = await notesService.updateNote(/** @type {string} */ (id), payload);
@@ -269,13 +273,19 @@ const NoteDetailPage = () => {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || !hasRevision}
           >
             <Save size={15} strokeWidth={1.75} />
             <span>{saving ? 'Saving...' : 'Save Changes'}</span>
           </Button>
         </div>
       </div>
+
+      {!hasRevision && (
+        <div role="alert" className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">
+          This API did not provide a note revision. Saving is disabled until a compatible API is available.
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-danger-soft border border-danger/20 text-danger rounded-lg text-sm">

@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS notes (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TRIGGER IF EXISTS notes_revision_guard;
+CREATE TRIGGER notes_revision_guard
+BEFORE UPDATE ON notes
+FOR EACH ROW
+SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision);
+
 -- ─────────────────────────────────────────────────────────────────────────────
 --  TEST DATABASE (for running integration tests)
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -106,3 +112,9 @@ CREATE TABLE IF NOT EXISTS notes (
   INDEX idx_notes_updated_at   (updated_at),
   INDEX idx_notes_user_updated (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TRIGGER IF EXISTS notes_revision_guard;
+CREATE TRIGGER notes_revision_guard
+BEFORE UPDATE ON notes
+FOR EACH ROW
+SET NEW.revision = IF(NEW.revision = OLD.revision, OLD.revision + 1, NEW.revision);

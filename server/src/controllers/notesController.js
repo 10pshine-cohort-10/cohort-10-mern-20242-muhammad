@@ -222,7 +222,14 @@ async function importNote(req, res, next) {
       throw new AppError('The signed-in account changed. Reload before importing this note.', 409, 'ACCOUNT_CHANGED');
     }
     const { filename, content } = req.body;
-    const note = await notesService.importNote(req.user.userId, { filename, content });
+    const isVersionedRoute =
+      Boolean(/** @type {{ isVersionedNotesRoute?: boolean }} */ (req).isVersionedNotesRoute) ||
+      String(req.baseUrl || '').toLowerCase() === '/api/v2/notes';
+    const note = await notesService.importNote(
+      req.user.userId,
+      { filename, content },
+      { literal: !isVersionedRoute }
+    );
     logger.info({ event: 'note.imported', userId: req.user.userId, noteId: note.id }, 'Note imported successfully');
     return res.status(201).json({
       success: true,

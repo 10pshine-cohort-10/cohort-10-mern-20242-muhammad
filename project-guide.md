@@ -309,6 +309,11 @@ Database queries mein user input ko direct string concatenation ke sath nahi jor
 
 ```javascript
 // ✅ 100% Safe Query:
+/**
+ * @param {number} userId
+ * @param {string} category
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
 async function findNotes(userId, category) {
   try {
     const [rows] = await pool.execute(

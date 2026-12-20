@@ -5,6 +5,7 @@ const sinon = require('sinon');
 const { exportNoteDocument, formatNoteAsTxt, formatNoteAsPdf } = require('../../src/utils/exporter');
 const { parseImportedFile } = require('../../src/utils/importer');
 const realtime = require('../../src/utils/realtime');
+const authService = require('../../src/services/authService');
 const notesService = require('../../src/services/notesService');
 const notesModel = require('../../src/models/notesModel');
 const db = require('../../src/config/db');
@@ -114,6 +115,36 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(caught.statusCode).to.equal(400);
       expect(caught.code).to.equal('UNSUPPORTED_FILE_FORMAT');
     });
+
+    it('extracts h1 title cleanly and handles many unclosed h1 tags without ReDoS', () => {
+      const valid = parseImportedFile({
+        filename: 'page.html',
+        content: '<h1>Valid Title</h1><p>Body</p>',
+      });
+      expect(valid.title).to.equal('Valid Title');
+
+      const unclosed = parseImportedFile({
+        filename: 'many.html',
+        content: '<h1>'.repeat(5000),
+      });
+      expect(unclosed.title).to.equal('many');
+    });
+
+    it('preserves decoded angle brackets in imported filenames without double-stripping in importNote', async () => {
+      try {
+        const createStub = sinon.stub(notesModel, 'create').resolves({ id: 503, user_id: 10, title: '<draft>' });
+        await notesService.importNote(
+          10,
+          { filename: '&lt;draft&gt;.txt', content: 'Body text' },
+          { literal: true }
+        );
+
+        expect(createStub.calledOnce).to.equal(true);
+        expect(createStub.firstCall.args[0].title).to.equal('<draft>');
+      } catch (error) {
+        throw error;
+      }
+    });
   });
 
   // ─── 3. Real-Time Updates using Socket.IO ──────────────────────────────────
@@ -128,7 +159,9 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
         };
         realtime.setIoInstance(mockIo);
 
+        /** @type {import('../../src/utils/realtime').RealtimeEvent[]} */
         const user10Events = [];
+        /** @type {import('../../src/utils/realtime').RealtimeEvent[]} */
         const user20Events = [];
         unsub10 = realtime.subscribeUser(10, (ev) => user10Events.push(ev));
         unsub20 = realtime.subscribeUser(20, (ev) => user20Events.push(ev));
@@ -147,6 +180,39 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
         unsub10();
         unsub20();
       }
+    });
+
+    it('does not join a user room from unverified handshake userId and requires a verified token', () => {
+      /** @type {((socket: import('../../src/utils/realtime').RealtimeSocket) => void) | undefined} */
+      let connectionHandler;
+      const mockIo = {
+        on: sinon.spy(
+          /**
+           * @param {'connection'} event
+           * @param {(socket: import('../../src/utils/realtime').RealtimeSocket) => void} cb
+           */
+          (event, cb) => {
+            if (event === 'connection') connectionHandler = cb;
+          }
+        ),
+      };
+      realtime.setIoInstance(mockIo);
+
+      const unverifiedSocket = {
+        handshake: { auth: { userId: 10 }, query: { userId: 10 } },
+        join: sinon.spy(),
+        disconnect: sinon.spy(),
+      };
+      connectionHandler?.(unverifiedSocket);
+      expect(unverifiedSocket.join.called).to.equal(false);
+
+      sinon.stub(authService, 'verifyToken').returns({ userId: 42, email: 'a@b.com' });
+      const verifiedSocket = {
+        handshake: { auth: { token: 'valid-jwt', userId: 10 } },
+        join: sinon.spy(),
+      };
+      connectionHandler?.(verifiedSocket);
+      expect(verifiedSocket.join.calledOnceWithExactly('user:42')).to.equal(true);
     });
   });
 

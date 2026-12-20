@@ -60,6 +60,17 @@ function plainTextToHtml(text) {
     .join('');
 }
 
+/**
+ * Convert literal text into escaped paragraphs without trimming, filtering blank lines, or heading conversion.
+ * @param {string} text
+ * @returns {string}
+ */
+function literalTextToHtml(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  if (lines.length === 0) return '<p>Imported note</p>';
+  return lines.map((line) => `<p>${escapeHtmlText(line)}</p>`).join('');
+}
+
 /** @param {string} content @param {string} fallbackTitle @param {string} fallbackCategory @param {string} fallbackTags */
 function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
   let parsed;
@@ -97,10 +108,23 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
 /** @param {string} content */
 function parseHtmlFile(content) {
   const str = String(content);
-  const h1Regex = /<h1[^>]*>([\s\S]*?)<\/h1>/i;
-  const h1Match = h1Regex.exec(str);
+  const lower = str.toLowerCase();
+  let rawTitle = null;
+  const openIdx = lower.indexOf('<h1');
+  if (openIdx >= 0) {
+    const nextChar = lower[openIdx + 3];
+    if (nextChar === '>' || nextChar === ' ' || nextChar === '\t' || nextChar === '\n' || nextChar === '\r') {
+      const openEnd = str.indexOf('>', openIdx + 3);
+      if (openEnd >= 0) {
+        const closeIdx = lower.indexOf('</h1>', openEnd + 1);
+        if (closeIdx >= 0) {
+          rawTitle = str.slice(openEnd + 1, closeIdx);
+        }
+      }
+    }
+  }
   return {
-    rawTitle: h1Match?.[1] || null,
+    rawTitle,
     rawHtml: str,
   };
 }
@@ -121,12 +145,12 @@ function parseTextOrMdFile(content) {
 
 /**
  * Parse and sanitize an uploaded/imported file payload.
- * @param {{ filename: string, content: string, category?: string, tags?: string }} payload
+ * @param {{ filename?: string, content: string, category?: string, tags?: string, literal?: boolean }} payload
  * @returns {{ title: string, content: string, category: string, tags: string }}
  */
-function parseImportedFile({ filename, content, category, tags }) {
+function parseImportedFile({ filename = '', content, category, tags, literal = false }) {
   const ext = getExtension(filename);
-  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+  if (!literal && !ALLOWED_EXTENSIONS.includes(ext)) {
     throw new AppError(
       `Unsupported file format "${ext || 'unknown'}". Supported formats: .txt, .md, .html, .json`,
       400,
@@ -143,7 +167,9 @@ function parseImportedFile({ filename, content, category, tags }) {
   let rawCategory = category || 'General';
   let rawTags = tags || '';
 
-  if (ext === '.json') {
+  if (literal) {
+    rawHtml = literalTextToHtml(String(content));
+  } else if (ext === '.json') {
     const jsonParsed = parseJsonFile(content, rawTitle, rawCategory, rawTags);
     rawTitle = jsonParsed.rawTitle;
     rawHtml = jsonParsed.rawHtml;

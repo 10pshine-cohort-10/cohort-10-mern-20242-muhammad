@@ -95,11 +95,12 @@ function toFlag(value) {
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
+ * @param {{ preSanitized?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }) {
+async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }, { preSanitized = false } = {}) {
   try {
-    const cleanTitle = sanitizePlainText(title);
+    const cleanTitle = preSanitized ? String(title || '').trim() : sanitizePlainText(title);
     if (!cleanTitle) {
       throw new AppError('Title is required and must contain readable text', 400, 'VALIDATION_ERROR');
     }
@@ -114,10 +115,10 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
     };
 
     if (category !== undefined) {
-      createPayload.category = sanitizePlainText(category) || 'General';
+      createPayload.category = (preSanitized ? String(category || '').trim() : sanitizePlainText(category)) || 'General';
     }
     if (tags !== undefined) {
-      createPayload.tags = normalizeTags(tags);
+      createPayload.tags = preSanitized ? String(tags || '').trim() : normalizeTags(tags);
     }
     if (is_favorite !== undefined) {
       createPayload.is_favorite = toFlag(is_favorite);
@@ -241,16 +242,22 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
   try {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
+    const existingNote = /** @type {import('../models/notesModel').NoteRow} */ (note);
 
     /** @type {Record<string, unknown>} */
     const fields = {};
 
     if (title !== undefined) {
-      const cleanTitle = sanitizePlainText(title);
-      if (!cleanTitle) {
-        throw new AppError('Title cannot be empty', 400, 'VALIDATION_ERROR');
+      const trimmedTitle = String(title).trim();
+      if (trimmedTitle === existingNote.title && trimmedTitle) {
+        fields.title = existingNote.title;
+      } else {
+        const cleanTitle = sanitizePlainText(title);
+        if (!cleanTitle) {
+          throw new AppError('Title cannot be empty', 400, 'VALIDATION_ERROR');
+        }
+        fields.title = cleanTitle;
       }
-      fields.title = cleanTitle;
     }
 
     if (content !== undefined) {
@@ -258,11 +265,17 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     }
 
     if (category !== undefined) {
-      fields.category = sanitizePlainText(category) || 'General';
+      const trimmedCategory = String(category).trim();
+      fields.category = trimmedCategory === existingNote.category
+        ? existingNote.category
+        : sanitizePlainText(category) || 'General';
     }
 
     if (tags !== undefined) {
-      fields.tags = normalizeTags(tags);
+      const rawTags = Array.isArray(tags) ? tags.join(', ') : String(tags);
+      fields.tags = rawTags.trim() === existingNote.tags
+        ? existingNote.tags
+        : normalizeTags(tags);
     }
 
     if (is_pinned !== undefined) {
@@ -456,20 +469,29 @@ async function exportNote(noteId, userId, format = 'txt') {
  * Import a note from uploaded text/markdown filename and content.
  * @param {number} userId
  * @param {{ filename?: string, content?: string }} payload
+ * @param {{ literal?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function importNote(userId, { filename, content }) {
+async function importNote(userId, { filename, content }, { literal = false } = {}) {
   try {
-    if (typeof filename !== 'string' || typeof content !== 'string') {
+    if (typeof content !== 'string' || (!literal && typeof filename !== 'string')) {
       throw new AppError('Imported filename and content are required', 400, 'VALIDATION_ERROR');
     }
-    const parsed = parseImportedFile({ filename, content });
-    return await createNote(userId, {
-      title: parsed.title,
-      content: parsed.content,
-      category: parsed.category,
-      tags: parsed.tags,
+    const parsed = parseImportedFile({
+      filename: typeof filename === 'string' ? filename : '',
+      content,
+      literal,
     });
+    return await createNote(
+      userId,
+      {
+        title: parsed.title,
+        content: parsed.content,
+        category: parsed.category,
+        tags: parsed.tags,
+      },
+      { preSanitized: true }
+    );
   } catch (err) {
     throw err;
   }
