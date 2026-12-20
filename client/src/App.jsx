@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useAuth } from './hooks/useAuth';
@@ -33,6 +33,8 @@ function AppRoutes() {
   );
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -93,7 +95,7 @@ function AppRoutes() {
 
   return (
     <div className="min-h-screen bg-canvas text-primary transition-colors duration-200">
-      <Navbar onOpenCommandPalette={() => setCommandOpen(true)} />
+      {!isAuthPage && <Navbar onOpenCommandPalette={() => setCommandOpen(true)} />}
       <CommandPalette
         isOpen={isAuthenticated && commandOpen}
         onClose={() => {
