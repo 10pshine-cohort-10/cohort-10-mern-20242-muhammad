@@ -36,7 +36,7 @@ const formatServerContentWithLinks = (html) => {
   if (!html) return '';
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['p', 'br', 'a', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'code'],
-    ALLOWED_ATTR: ['href'],
+    ALLOWED_ATTR: ['href', 'target'],
     RETURN_DOM_FRAGMENT: true,
   });
   const blockTags = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'PRE', 'UL', 'OL']);
@@ -46,27 +46,40 @@ const formatServerContentWithLinks = (html) => {
   const inlineMarkers = { STRONG: '**', B: '**', EM: '*', I: '*', U: '__', S: '~~', STRIKE: '~~', DEL: '~~' };
   /** @type {string[]} */
   const chunks = [];
+  const pushNewline = (/** @type {number} */ quoteDepth) => {
+    chunks.push('\n');
+    if (quoteDepth > 0) chunks.push(`${'> '.repeat(quoteDepth)}`);
+  };
 
   /**
    * @param {Node} node
-   * @param {{ listType?: 'OL' | 'UL' | null, listIndex?: number, inPre?: boolean }} [ctx]
+   * @param {{ listType?: 'OL' | 'UL' | null, listIndex?: number, inPre?: boolean, quoteDepth?: number }} [ctx]
    */
   const walk = (node, ctx = {}) => {
+    const quoteDepth = ctx.quoteDepth || 0;
     if (node.nodeType === 3) {
-      chunks.push(node.textContent || '');
+      const text = node.textContent || '';
+      if (quoteDepth > 0 && text.includes('\n')) {
+        chunks.push(text.replace(/\n/g, `\n${'> '.repeat(quoteDepth)}`));
+      } else {
+        chunks.push(text);
+      }
       return;
     }
     if (node.nodeType !== 1 && node.nodeType !== 11) return;
     const el = /** @type {Element} */ (node);
     const tag = el.tagName ? el.tagName.toUpperCase() : '';
     if (tag === 'BR') {
-      chunks.push('\n');
+      pushNewline(quoteDepth);
       return;
     }
     if (tag in headingPrefixes) {
       chunks.push(headingPrefixes[tag]);
     } else if (tag === 'BLOCKQUOTE') {
-      chunks.push('> ');
+      if (chunks.length > 0 && !chunks[chunks.length - 1].endsWith('\n')) {
+        chunks.push('\n');
+      }
+      chunks.push(`${'> '.repeat(quoteDepth + 1)}`);
     } else if (tag === 'PRE') {
       chunks.push('```\n');
     } else if (tag === 'CODE' && !ctx.inPre) {
@@ -77,21 +90,28 @@ const formatServerContentWithLinks = (html) => {
       chunks.push(ctx.listType === 'OL' ? `${ctx.listIndex ?? 1}. ` : '- ');
     }
 
+    const nextQuoteDepth = tag === 'BLOCKQUOTE' ? quoteDepth + 1 : quoteDepth;
     if (tag === 'OL' || tag === 'UL') {
+      if (chunks.length > 0 && !chunks[chunks.length - 1].endsWith('\n') && !chunks[chunks.length - 1].endsWith('> ')) {
+        pushNewline(nextQuoteDepth);
+      }
       let itemIndex = 0;
       Array.from(node.childNodes).forEach((child) => {
         const isLi = child.nodeType === 1 && /** @type {Element} */ (child).tagName?.toUpperCase() === 'LI';
         if (isLi) itemIndex += 1;
-        walk(child, { listType: tag, listIndex: itemIndex, inPre: ctx.inPre });
+        walk(child, { listType: tag, listIndex: itemIndex, inPre: ctx.inPre, quoteDepth: nextQuoteDepth });
       });
     } else {
       const nextInPre = ctx.inPre || tag === 'PRE';
-      Array.from(node.childNodes).forEach((child) => walk(child, { ...ctx, inPre: nextInPre }));
+      Array.from(node.childNodes).forEach((child) =>
+        walk(child, { ...ctx, inPre: nextInPre, quoteDepth: nextQuoteDepth })
+      );
     }
 
     if (tag === 'A') {
       const href = el.getAttribute('href');
-      if (href) chunks.push(` (${href})`);
+      const target = el.getAttribute('target');
+      if (href) chunks.push(` (${href}${target ? `, target=${target}` : ''})`);
     } else if (tag === 'PRE') {
       chunks.push('\n```\n');
     } else if (tag === 'CODE' && !ctx.inPre) {
@@ -99,7 +119,7 @@ const formatServerContentWithLinks = (html) => {
     } else if (tag in inlineMarkers) {
       chunks.push(inlineMarkers[tag]);
     } else if (tag === 'LI' || blockTags.has(tag)) {
-      chunks.push('\n');
+      pushNewline(quoteDepth);
     }
   };
 
@@ -507,7 +527,7 @@ const NoteDetailPage = () => {
                 Latest Server Version (Revision {conflictNote.revision ?? 'unknown'})
               </h2>
               <p className="text-xs text-muted">
-                Your local draft has been preserved below. Review the server changes, adjust your draft if needed, and select &quot;Keep Draft &amp; Use Revision {conflictNote.revision ?? '?'}&quot; before saving—or load the server version instead.
+                Your local draft has been preserved below. Selecting &quot;Keep Draft &amp; Use Revision {conflictNote.revision ?? '?'}&quot; discards the server version above so your next save overwrites it—or choose &quot;Use Server Version&quot; to load it instead.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
