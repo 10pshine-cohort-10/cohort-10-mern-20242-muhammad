@@ -169,6 +169,12 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
           category: '<internal>',
           tags: '<tag1>',
         });
+
+        await notesService.updateNote(504, 10, {
+          tags: ['<tag1>'],
+          expected_revision: 1,
+        });
+        expect(updateStub.secondCall.args[2].tags).to.equal('<tag1>');
       } catch (error) {
         throw error;
       }

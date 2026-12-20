@@ -272,8 +272,8 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
     }
 
     if (tags !== undefined) {
-      const trimmedTags = typeof tags === 'string' ? tags.trim() : undefined;
-      fields.tags = trimmedTags !== undefined && trimmedTags === existingNote.tags
+      const rawTags = Array.isArray(tags) ? tags.join(', ') : String(tags);
+      fields.tags = rawTags.trim() === existingNote.tags
         ? existingNote.tags
         : normalizeTags(tags);
     }

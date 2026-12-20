@@ -27,23 +27,31 @@ const isVersionConflictError = (err) => {
 };
 
 /**
- * Convert HTML to plain text via DOM traversal while preserving link destinations beside each link label.
+ * Convert HTML to plain text via DOM traversal while preserving rich-text formatting
+ * markers (headings, emphasis, strikethrough, code, lists, blockquotes) and link destinations.
  * @param {string | null | undefined} html
  * @returns {string}
  */
 const formatServerContentWithLinks = (html) => {
   if (!html) return '';
   const fragment = DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: ['p', 'br', 'a', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'div', 'strong', 'em', 's', 'code'],
+    ALLOWED_TAGS: ['p', 'br', 'a', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'div', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'code'],
     ALLOWED_ATTR: ['href'],
     RETURN_DOM_FRAGMENT: true,
   });
-  const blockTags = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'PRE']);
+  const blockTags = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'PRE', 'UL', 'OL']);
+  /** @type {Record<string, string>} */
+  const headingPrefixes = { H1: '# ', H2: '## ', H3: '### ', H4: '#### ' };
+  /** @type {Record<string, string>} */
+  const inlineMarkers = { STRONG: '**', B: '**', EM: '*', I: '*', U: '__', S: '~~', STRIKE: '~~', DEL: '~~' };
   /** @type {string[]} */
   const chunks = [];
 
-  /** @param {Node} node */
-  const walk = (node) => {
+  /**
+   * @param {Node} node
+   * @param {{ listType?: 'OL' | 'UL' | null, listIndex?: number, inPre?: boolean }} [ctx]
+   */
+  const walk = (node, ctx = {}) => {
     if (node.nodeType === 3) {
       chunks.push(node.textContent || '');
       return;
@@ -55,13 +63,42 @@ const formatServerContentWithLinks = (html) => {
       chunks.push('\n');
       return;
     }
-    Array.from(node.childNodes).forEach(walk);
+    if (tag in headingPrefixes) {
+      chunks.push(headingPrefixes[tag]);
+    } else if (tag === 'BLOCKQUOTE') {
+      chunks.push('> ');
+    } else if (tag === 'PRE') {
+      chunks.push('```\n');
+    } else if (tag === 'CODE' && !ctx.inPre) {
+      chunks.push('`');
+    } else if (tag in inlineMarkers) {
+      chunks.push(inlineMarkers[tag]);
+    } else if (tag === 'LI') {
+      chunks.push(ctx.listType === 'OL' ? `${ctx.listIndex ?? 1}. ` : '- ');
+    }
+
+    if (tag === 'OL' || tag === 'UL') {
+      let itemIndex = 0;
+      Array.from(node.childNodes).forEach((child) => {
+        const isLi = child.nodeType === 1 && /** @type {Element} */ (child).tagName?.toUpperCase() === 'LI';
+        if (isLi) itemIndex += 1;
+        walk(child, { listType: tag, listIndex: itemIndex, inPre: ctx.inPre });
+      });
+    } else {
+      const nextInPre = ctx.inPre || tag === 'PRE';
+      Array.from(node.childNodes).forEach((child) => walk(child, { ...ctx, inPre: nextInPre }));
+    }
+
     if (tag === 'A') {
       const href = el.getAttribute('href');
-      if (href) {
-        chunks.push(` (${href})`);
-      }
-    } else if (blockTags.has(tag)) {
+      if (href) chunks.push(` (${href})`);
+    } else if (tag === 'PRE') {
+      chunks.push('\n```\n');
+    } else if (tag === 'CODE' && !ctx.inPre) {
+      chunks.push('`');
+    } else if (tag in inlineMarkers) {
+      chunks.push(inlineMarkers[tag]);
+    } else if (tag === 'LI' || blockTags.has(tag)) {
       chunks.push('\n');
     }
   };
