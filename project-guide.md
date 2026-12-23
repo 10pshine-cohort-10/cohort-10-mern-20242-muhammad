@@ -78,6 +78,7 @@ cd server
 | `npm test` | `cross-env` + `mocha` | Backend ke tamam unit tests run karta hai. `cross-env NODE_ENV=test` set karta hai taake test database connect ho. |
 | `npm run test:unit` | `mocha` | `tests/unit/**/*.test.js` ke andar controllers, services, aur middlewares ke isolated unit tests run karta hai. |
 | `npm run test:integration` | `mocha` + `supertest` | `tests/integration/**/*.test.js` ko run karta hai jisme actual HTTP requests bhej kar API endpoints verify kiye jaate hain. |
+| `npm run db:migrate` | `node scripts/migrateNotesSchema.js` | `notes` table ke required columns aur `notes_revision_guard` trigger install/upgrade karta hai (`DB_MIGRATION_USER`/`DB_MIGRATION_PASSWORD` ya `DB_USER`/`DB_PASSWORD` use karta hai). API start karne se pehle `server/` directory mein run karein. |
 | `npm run db:test` | `node scripts/testDb.js` | Direct MySQL server ko ping bhejta hai aur check karta hai ke `notes_app` database connect ho raha hai ya nahi. |
 | `npm run coverage` | `nyc` (Istanbul) + `mocha` | Har backend file ki line-by-line test coverage measure karta hai aur `coverage/lcov.info` file generate karta hai jo SonarQube use karta hai. |
 
@@ -433,7 +434,7 @@ In 10 sawalaat ke jawabaat agar aap achi tarah samajh lein toh presentation mein
 > **Answer:**  
 > 1. Root se dependencies install: `npm run install:all`  
 > 2. Environment setup: `server/.env.example` ko `server/.env` mein copy karein aur `JWT_SECRET` (startup ke liye mandatory) aur MySQL credentials (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) set karein.  
-> 3. Database initialize: `Get-Content database/schema.sql | mysql -u root -p` *(Note: `database/schema.sql` `notes_app` database ko target karta hai — `server/.env` mein `DB_NAME=notes_app` rakhein, ya agar custom database name use karna ho to `database/schema.sql` ke `CREATE DATABASE` aur `USE` statements ko bhi usi custom name ke mutabiq update karein.)*  
+> 3. Database initialize & migrate: `Get-Content database/schema.sql | mysql -u root -p` *(Note: `database/schema.sql` `notes_app` database ko target karta hai — `server/.env` mein `DB_NAME=notes_app` rakhein, ya agar custom database name use karna ho to `database/schema.sql` ke `CREATE DATABASE` aur `USE` statements ko bhi usi custom name ke mutabiq update karein.)* Uske baad repository root se `npm --prefix server run db:migrate` run karein (suitable `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` ya `DB_USER` / `DB_PASSWORD` credentials ke sath) taake `notes` columns aur `notes_revision_guard` trigger install ho jayein (ya `cd server` mein `npm run db:migrate` chalane ke baad `cd ..` karke root par wapas aayein).  
 > 4. Backend run: `npm run dev:server` (Port 5000)  
 > 5. Frontend run: `npm run dev:client` (Port 5173)  
 > 6. Tests run: `npm run test:all` (aur integration tests ke liye `server/` mein `npm run test:integration`)

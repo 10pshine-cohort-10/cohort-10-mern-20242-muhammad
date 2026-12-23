@@ -232,9 +232,10 @@ async function findById(id, userId) {
  * @param {number} userId
  * @param {Record<string, unknown>} fields
  * @param {number} [expectedRevision]
+ * @param {{ is_pinned?: number, is_favorite?: number }} [expectedFlags]
  * @returns {Promise<NoteRow>}
  */
-async function update(id, userId, fields, expectedRevision) {
+async function update(id, userId, fields, expectedRevision, expectedFlags = {}) {
   try {
     const allowedFields = [
       'title',
@@ -270,6 +271,10 @@ async function update(id, userId, fields, expectedRevision) {
       whereClause += ' AND revision = ?';
       params.push(expectedRevision);
     }
+    for (const [flag, expectedValue] of Object.entries(expectedFlags)) {
+      whereClause += ` AND ${flag} = ?`;
+      params.push(expectedValue);
+    }
 
     return await db.transaction(
       /**
@@ -284,7 +289,7 @@ async function update(id, userId, fields, expectedRevision) {
           );
           const header = /** @type {import('mysql2/promise').ResultSetHeader} */ (result);
           if (header.affectedRows === 0) {
-            if (expectedRevision !== undefined) {
+            if (expectedRevision !== undefined || Object.keys(expectedFlags).length > 0) {
               const [existingRows] = await conn.execute(
                 'SELECT id FROM notes WHERE id = ? AND user_id = ? LIMIT 1',
                 [id, userId]

@@ -14,6 +14,8 @@ const AppError = require('../utils/AppError');
  * @property {number|boolean|string} [is_pinned]
  * @property {number|boolean|string} [is_favorite]
  * @property {number|string} [expected_revision]
+ * @property {number|boolean} [expected_is_pinned]
+ * @property {number|boolean} [expected_is_favorite]
  */
 
 /**
@@ -132,7 +134,7 @@ async function updateNote(req, res, next) {
   try {
     /** @type {UpdateNoteBody} */
     const body = req.body;
-    const { title, content, category, tags, is_pinned, is_favorite, expected_revision } = body;
+    const { title, content, category, tags, is_pinned, is_favorite, expected_revision, expected_is_pinned, expected_is_favorite } = body;
     const note = await notesService.updateNote(req.params.id, req.user.userId, {
       title,
       content,
@@ -141,6 +143,8 @@ async function updateNote(req, res, next) {
       is_pinned,
       is_favorite,
       expected_revision: expected_revision === undefined ? undefined : Number(expected_revision),
+      expected_is_pinned,
+      expected_is_favorite,
     });
     logger.info({ event: 'note.updated', userId: req.user.userId, noteId: note.id }, 'Note updated successfully');
     return res.json({
@@ -224,6 +228,7 @@ async function importNote(req, res, next) {
     const { filename, content } = req.body;
     const isVersionedRoute =
       Boolean(/** @type {{ isVersionedNotesRoute?: boolean }} */ (req).isVersionedNotesRoute) ||
+      res.locals?.importMode === 'structured' ||
       String(req.baseUrl || '').toLowerCase() === '/api/v2/notes';
     const note = await notesService.importNote(
       req.user.userId,

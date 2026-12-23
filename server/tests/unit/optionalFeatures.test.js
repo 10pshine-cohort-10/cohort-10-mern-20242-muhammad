@@ -104,6 +104,82 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       expect(parsed.content).to.equal('<p>Safe JSON body</p>');
     });
 
+    it('preserves non-note JSON payloads as literal text instead of rejecting or using a placeholder', () => {
+      const parsed = parseImportedFile({
+        filename: 'config.json',
+        content: '{"env":"prod","retries":3}',
+      });
+
+      expect(parsed.title).to.equal('config');
+      expect(parsed.content).to.equal('<p>{"env":"prod","retries":3}</p>');
+    });
+
+    it('preserves literal source text, blank lines, and indentation when literal mode is enabled on legacy imports', () => {
+      const parsed = parseImportedFile({
+        filename: 'broken.custom',
+        content: '# TODO\n\n  item',
+        literal: true,
+      });
+
+      expect(parsed.title).to.equal('broken');
+      expect(parsed.content).to.equal('<p># TODO</p><p></p><p>  item</p>');
+    });
+
+    it('preserves decoded angle brackets in imported filenames without double-stripping in importNote', async () => {
+      try {
+        const createStub = sinon.stub(notesModel, 'create').resolves({ id: 503, user_id: 10, title: '<draft>' });
+        await notesService.importNote(10, {
+          filename: '&lt;draft&gt;.txt',
+          content: 'Body text',
+        }, { literal: true });
+
+        expect(createStub.calledOnce).to.equal(true);
+        expect(createStub.firstCall.args[0].title).to.equal('<draft>');
+      } catch (error) {
+        throw error;
+      }
+    });
+
+    it('preserves unchanged imported metadata like <draft> when updating note content', async () => {
+      try {
+        const storedNote = {
+          id: 504,
+          user_id: 10,
+          title: '<draft>',
+          content: '<p>Old</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+          revision: 1,
+        };
+        sinon.stub(notesModel, 'findById').withArgs(504, 10).resolves(storedNote);
+        const updateStub = sinon.stub(notesModel, 'update').resolves({ ...storedNote, content: '<p>New</p>', revision: 2 });
+
+        await notesService.updateNote(504, 10, {
+          title: '<draft>',
+          content: '<p>New</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+          expected_revision: 1,
+        });
+
+        expect(updateStub.calledOnce).to.equal(true);
+        expect(updateStub.firstCall.args[2]).to.deep.equal({
+          title: '<draft>',
+          content: '<p>New</p>',
+          category: '<internal>',
+          tags: '<tag1>',
+        });
+
+        await notesService.updateNote(504, 10, {
+          tags: ['<tag1>'],
+          expected_revision: 1,
+        });
+        expect(updateStub.secondCall.args[2].tags).to.equal('<tag1>');
+      } catch (error) {
+        throw error;
+      }
+    });
+
     it('rejects unsupported file extensions (.exe) with 400 AppError', () => {
       let caught;
       try {
@@ -234,6 +310,93 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
       };
       connectionHandler?.(verifiedSocket);
       expect(verifiedSocket.join.calledOnceWithExactly('user:42')).to.equal(true);
+    });
+
+    it('rejects malformed cookie encoding without throwing and disconnects expired tokens', () => {
+      /** @type {((socket: import('../../src/utils/realtime').RealtimeSocket) => void) | undefined} */
+      let connectionHandler;
+      const mockIo = {
+        on: sinon.spy(
+          /**
+           * @param {'connection'} event
+           * @param {(socket: import('../../src/utils/realtime').RealtimeSocket) => void} cb
+           */
+          (event, cb) => {
+            if (event === 'connection') connectionHandler = cb;
+          }
+        ),
+      };
+      realtime.setIoInstance(mockIo);
+
+      const malformedSocket = {
+        handshake: { headers: { cookie: 'token=%' } },
+        join: sinon.spy(),
+        disconnect: sinon.spy(),
+      };
+      expect(() => connectionHandler(malformedSocket)).to.not.throw();
+      expect(malformedSocket.join.called).to.equal(false);
+      expect(malformedSocket.disconnect.calledOnceWithExactly(true)).to.equal(true);
+
+      sinon.stub(authService, 'verifyToken').returns({
+        userId: 42,
+        email: 'a@b.com',
+        exp: Math.floor(Date.now() / 1000) - 60,
+      });
+      const expiredSocket = {
+        handshake: { auth: { token: 'expired-jwt' } },
+        join: sinon.spy(),
+        disconnect: sinon.spy(),
+      };
+      connectionHandler(expiredSocket);
+      expect(expiredSocket.join.called).to.equal(false);
+      expect(expiredSocket.disconnect.calledOnceWithExactly(true)).to.equal(true);
+    });
+
+    it('allows verifyNotesSchema to succeed for CRUD-only serving accounts without TRIGGER privilege', async () => {
+      try {
+        const execStub = sinon.stub(db.pool, 'execute');
+        execStub.onCall(0).resolves([[
+          { COLUMN_NAME: 'category' },
+          { COLUMN_NAME: 'tags' },
+          { COLUMN_NAME: 'is_favorite' },
+          { COLUMN_NAME: 'revision' },
+        ], []]);
+        execStub.onCall(1).resolves([[], []]); // INFORMATION_SCHEMA.TRIGGERS invisible without TRIGGER priv
+        execStub.onCall(2).resolves([[], []]); // No TRIGGER/SUPER privilege
+
+        await notesModel.verifyNotesSchema();
+        expect(execStub.callCount).to.equal(3);
+      } catch (error) {
+        throw error;
+      }
+    });
+
+    it('does not fail committed note persistence when a realtime subscriber throws synchronously or rejects asynchronously', async () => {
+      let unsubSync = () => {};
+      let unsubAsync = () => {};
+      try {
+        unsubSync = realtime.subscribeUser(10, () => {
+          throw new Error('subscriber failure');
+        });
+        unsubAsync = realtime.subscribeUser(10, async () => {
+          try {
+            throw new Error('async subscriber failure');
+          } catch (error) {
+            throw error;
+          }
+        });
+        const created = { id: 502, user_id: 10, title: 'Persisted Note' };
+        sinon.stub(notesModel, 'create').resolves(created);
+
+        const result = await notesService.createNote(10, { title: 'Persisted Note', content: '<p>Saved</p>' });
+        expect(result).to.deep.equal(created);
+        await new Promise((resolve) => setImmediate(resolve));
+      } catch (error) {
+        throw error;
+      } finally {
+        unsubSync();
+        unsubAsync();
+      }
     });
   });
 

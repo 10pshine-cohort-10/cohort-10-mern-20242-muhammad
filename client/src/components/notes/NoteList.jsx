@@ -11,10 +11,11 @@ import Button from '../common/Button';
  * @property {boolean} [loading]
  * @property {'grid' | 'list'} [viewMode]
  * @property {(id: number | string) => void} [onDelete]
- * @property {(id: number | string, current: boolean) => void} [onPin]
- * @property {(id: number | string, current: boolean) => void} [onFavorite]
+ * @property {(id: number | string, current: boolean, revision: number) => void} [onPin]
+ * @property {(id: number | string, current: boolean, revision: number) => void} [onFavorite]
  * @property {(id: number | string) => void} [onNoteClick]
  * @property {() => void} [onCreateNote]
+ * @property {boolean} [canMutateFlags]
  */
 
 const SKELETON_ITEMS = [1, 2, 3, 4, 5, 6];
@@ -29,6 +30,7 @@ const NoteList = ({
   onFavorite,
   onNoteClick,
   onCreateNote,
+  canMutateFlags = false,
 }) => {
   if (loading) {
     return (
@@ -106,6 +108,7 @@ const NoteList = ({
           onDelete={onDelete}
           onPin={onPin}
           onFavorite={onFavorite}
+          canMutateFlags={canMutateFlags}
           onClick={() => onNoteClick?.(note.id)}
         />
       ))}
@@ -122,6 +125,7 @@ NoteList.propTypes = {
   onFavorite: PropTypes.func,
   onNoteClick: PropTypes.func,
   onCreateNote: PropTypes.func,
+  canMutateFlags: PropTypes.bool,
 };
 
 export default NoteList;

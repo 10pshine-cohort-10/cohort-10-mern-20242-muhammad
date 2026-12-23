@@ -17,6 +17,14 @@ function escapeHtmlText(value) {
 }
 
 /**
+ * Length-preserving ASCII lowercase conversion so offsets match the original string.
+ * @param {string} value
+ * @returns {string}
+ */
+function toAsciiLower(value) {
+  return value.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32));
+}
+/**
  * Extract file extension in lowercase (e.g. '.txt').
  * @param {string} filename
  * @returns {string}
@@ -39,7 +47,7 @@ function titleFromFilename(filename) {
 }
 
 /**
- * Convert plain text / markdown lines into safe HTML paragraphs.
+ * Convert markdown lines into safe HTML headings/paragraphs with HTML escaping.
  * @param {string} text
  * @returns {string}
  */
@@ -80,8 +88,11 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
     throw new AppError('Invalid JSON file content', 400, 'INVALID_JSON_IMPORT');
   }
 
-  // Preserve non-note JSON payloads (arrays or objects without note content) as literal text.
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || typeof parsed.content !== 'string' || !parsed.content.trim()) {
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new AppError('Invalid JSON note payload', 400, 'INVALID_JSON_IMPORT');
+  }
+
+  if (typeof parsed.content !== 'string' || !parsed.content.trim()) {
     return {
       rawTitle: fallbackTitle,
       rawHtml: literalTextToHtml(typeof content === 'string' ? content : JSON.stringify(parsed, null, 2)),
@@ -89,7 +100,6 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
       rawTags: fallbackTags,
     };
   }
-
   const contentStr = String(parsed.content);
   const htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
 
@@ -111,32 +121,25 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
 /** @param {string} content */
 function parseHtmlFile(content) {
   const str = String(content);
-  // Length-preserving ASCII-only lowercasing keeps character offsets aligned with `str`.
-  const asciiLower = str.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+  const asciiLower = toAsciiLower(str);
   let rawTitle = null;
   let searchFrom = 0;
 
   while (searchFrom < asciiLower.length) {
     const openIdx = asciiLower.indexOf('<h1', searchFrom);
-    if (openIdx < 0) break;
-    const nextChar = asciiLower[openIdx + 3];
-    if (
-      nextChar === '>' ||
-      nextChar === ' ' ||
-      nextChar === '\t' ||
-      nextChar === '\n' ||
-      nextChar === '\r' ||
-      nextChar === '\f'
-    ) {
-      const openEnd = str.indexOf('>', openIdx + 3);
-      if (openEnd < 0) break;
-      const relCloseIdx = asciiLower.slice(openEnd + 1).search(/<\/h1[\t\n\f\r ]*>/);
-      if (relCloseIdx >= 0) {
-        rawTitle = str.slice(openEnd + 1, openEnd + 1 + relCloseIdx);
-      }
-      break;
+    if (openIdx === -1) break;
+    const afterTag = asciiLower[openIdx + 3];
+    if (afterTag !== '>' && afterTag !== ' ' && afterTag !== '\t' && afterTag !== '\n' && afterTag !== '\r' && afterTag !== '\f') {
+      searchFrom = openIdx + 3;
+      continue;
     }
-    searchFrom = openIdx + 3;
+    const openEnd = asciiLower.indexOf('>', openIdx + 3);
+    if (openEnd === -1) break;
+    const closeRel = asciiLower.slice(openEnd + 1).search(/<\/h1[\t\n\f\r ]*>/);
+    if (closeRel !== -1) {
+      rawTitle = str.slice(openEnd + 1, openEnd + 1 + closeRel);
+    }
+    break;
   }
 
   return {
@@ -165,8 +168,9 @@ function parseTextOrMdFile(content) {
  * @returns {{ title: string, content: string, category: string, tags: string }}
  */
 function parseImportedFile({ filename = '', content, category, tags, literal = false }) {
-  const ext = getExtension(filename);
-  if (!literal && !ALLOWED_EXTENSIONS.includes(ext)) {
+  const hasFilename = typeof filename === 'string' && filename.trim().length > 0;
+  const ext = hasFilename ? getExtension(filename) : '';
+  if (!literal && hasFilename && !ALLOWED_EXTENSIONS.includes(ext)) {
     throw new AppError(
       `Unsupported file format "${ext || 'unknown'}". Supported formats: .txt, .md, .html, .json`,
       400,
@@ -183,7 +187,7 @@ function parseImportedFile({ filename = '', content, category, tags, literal = f
   let rawCategory = category || 'General';
   let rawTags = tags || '';
 
-  if (literal) {
+  if (literal || !hasFilename || ext === '.txt') {
     rawHtml = literalTextToHtml(String(content));
   } else if (ext === '.json') {
     const jsonParsed = parseJsonFile(content, rawTitle, rawCategory, rawTags);

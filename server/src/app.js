@@ -74,6 +74,12 @@ app.get('/api/health', (req, res) => {
       status: 'UP',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      capabilities: {
+        accountBoundCreate: true,
+        accountBoundImport: true,
+        revisionGuardedUpdates: true,
+        conditionalFlagUpdates: true,
+      },
     },
   });
 });

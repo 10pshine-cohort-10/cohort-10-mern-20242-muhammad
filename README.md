@@ -144,9 +144,17 @@ notes-app/
 From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# Using the MySQL CLI from PowerShell:
+# Using XAMPP MySQL CLI from PowerShell:
+Get-Content database/schema.sql | & "C:\xampp\mysql\bin\mysql.exe" -u root -p
+
+# Or if mysql is on your PATH (or after adding C:\xampp\mysql\bin to PATH):
 Get-Content database/schema.sql | mysql -u root -p
+
+# Or import through the Compose MySQL container:
+Get-Content -Raw database/schema.sql | docker compose exec -T mysql mysql -u root -prootpassword
 ```
+
+Compose initializes the schema automatically when it creates a fresh MySQL data volume. The init script does not rerun for an existing volume; use one of the import commands above when setting up an existing database.
 
 ### Step 2: Install Dependencies
 ```powershell
@@ -201,9 +209,36 @@ Copy `client/.env.example` to `client/.env`:
 VITE_API_URL=http://localhost:5000/api
 ```
 
+### Run Notes Schema Migration (Setup & Upgrades)
+After configuring `server/.env` (with `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TEST_NAME`, and credentials permitted to alter `notes` and create `notes_revision_guard`—such as `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development), run the migration before starting the API (and also in test mode for an existing `DB_TEST_NAME` database before running integration tests):
+```powershell
+# From client/ (Step 2), enter server/ and run the migration for DB_NAME
+cd ../server
+npm run db:migrate
+
+# Also migrate an existing DB_TEST_NAME database before running integration tests
+$previousNodeEnv = $env:NODE_ENV
+try {
+  $env:NODE_ENV = "test"
+  npm run db:migrate
+} finally {
+  $env:NODE_ENV = $previousNodeEnv
+}
+```
+*(API startup only runs read-only schema verification via `verifyNotesSchema()` using the serving account, which only requires DML privileges when `db:migrate` is run separately with migration credentials.)*
+
 ---
 
 ## 7. Frontend and Backend Commands
+
+After installing dependencies and configuring `server/.env` and `client/.env`, run the notes migration before starting the API. The migration needs an identity allowed to alter `notes` and create the revision trigger. For production, set `DB_MIGRATION_USER` and `DB_MIGRATION_PASSWORD` for the migration; the API's `DB_USER` needs serving permissions and visibility of the required schema metadata. API startup verifies the migrated schema read-only before listening.
+
+```powershell
+# Run from the repository root, after configuring the environment:
+npm run db:migrate --prefix server
+npm start --prefix server
+npm run dev --prefix client
+```
 
 ### Backend (`notes-app/server`)
 | Command | Description |
