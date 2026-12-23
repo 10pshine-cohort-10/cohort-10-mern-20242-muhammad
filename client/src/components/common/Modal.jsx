@@ -33,8 +33,10 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 
     previousFocusRef.current = /** @type {HTMLElement | null} */ (document.activeElement);
     const dialogNode = dialogRef.current;
+    const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+    const topmostDialog = openDialogs[openDialogs.length - 1];
 
-    if (dialogNode) {
+    if (dialogNode && topmostDialog === dialogNode) {
       const focusables = dialogNode.querySelectorAll(FOCUSABLE_SELECTOR);
       if (focusables.length > 0) {
         /** @type {HTMLElement} */ (focusables[0]).focus();
@@ -82,7 +84,14 @@ const Modal = ({ isOpen, onClose, title, children }) => {
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-        previousFocusRef.current.focus();
+        const remaining = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+        const top = remaining[remaining.length - 1];
+        const previous = previousFocusRef.current;
+        if (top && top !== dialogRef.current && !top.contains(previous)) {
+          /** @type {HTMLElement} */ (top.querySelector(FOCUSABLE_SELECTOR) || top).focus();
+        } else {
+          previous.focus();
+        }
       }
     };
   }, [isOpen]);

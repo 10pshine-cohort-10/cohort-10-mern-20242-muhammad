@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Search, ChevronDown, FileText, Settings, LogOut, Menu, X } from 'lucide-react';
+import { Search, ChevronDown, FileText, Settings, LogOut, Menu, X, Keyboard } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../services/authService';
 import InkwellLogo from './InkwellLogo';
@@ -11,6 +11,7 @@ import Button from './Button';
 /**
  * @typedef {Object} NavbarProps
  * @property {() => void} [onOpenCommandPalette]
+ * @property {() => void} [onOpenShortcuts]
  */
 
 /**
@@ -18,7 +19,7 @@ import Button from './Button';
  * @param {NavbarProps} props
  * @returns {JSX.Element}
  */
-const Navbar = ({ onOpenCommandPalette }) => {
+const Navbar = ({ onOpenCommandPalette, onOpenShortcuts }) => {
   const { user, setUser, isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
@@ -81,6 +82,18 @@ const Navbar = ({ onOpenCommandPalette }) => {
                 <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-surface border border-subtle text-muted">
                   Ctrl+K
                 </kbd>
+              </button>
+            )}
+
+            {isAuthenticated && onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="p-2 rounded-lg border border-subtle bg-canvas text-muted hover:border-accent hover:text-primary transition-colors"
+              >
+                <Keyboard size={15} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
 
@@ -176,6 +189,18 @@ const Navbar = ({ onOpenCommandPalette }) => {
 
           {/* Mobile Hamburger + Theme Toggle */}
           <div className="flex items-center gap-2 md:hidden">
+            {isAuthenticated && onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="p-2 rounded-lg border border-subtle bg-canvas text-muted hover:border-accent hover:text-primary transition-colors"
+              >
+                <Keyboard size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+
             <ThemeToggle />
             <button
               type="button"
@@ -278,6 +303,7 @@ const Navbar = ({ onOpenCommandPalette }) => {
 
 Navbar.propTypes = {
   onOpenCommandPalette: PropTypes.func,
+  onOpenShortcuts: PropTypes.func,
 };
 
 export default Navbar;

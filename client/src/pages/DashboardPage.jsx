@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Upload, Pin, Star } from 'lucide-react';
+import { Plus, Upload, Pin, Star, FileText, FolderOpen } from 'lucide-react';
 import SearchBar from '../components/notes/SearchBar';
 import NoteList from '../components/notes/NoteList';
 import NoteEditor from '../components/notes/NoteEditor';
@@ -11,7 +11,8 @@ import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import { useNotes } from '../hooks/useNotes';
 import { useAuth } from '../hooks/useAuth';
-import { getErrorMessage } from '../utils/helpers';
+import { useToast } from '../context/ToastContext';
+import { getErrorMessage, getGreeting } from '../utils/helpers';
 import { getWriteCapabilities } from '../services/notesService';
 
 const PAGE_LIMIT = 9;
@@ -46,6 +47,8 @@ const DashboardPage = () => {
   const [sidebarFilter, setSidebarFilter] = useState(
     /** @type {import('../components/notes/SearchBar').SearchFilterOption} */ ('all')
   );
+  const [viewMode, setViewMode] = useState(/** @type {'grid' | 'list'} */ ('grid'));
+  const { showToast } = useToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [draftOwnerId, setDraftOwnerId] = useState(/** @type {number | null} */ (null));
   const [noteToDelete, setNoteToDelete] = useState(/** @type {number | string | null} */ (null));
@@ -175,6 +178,7 @@ const DashboardPage = () => {
         setNewIsPinned(false);
         setNewIsFavorite(false);
       }
+      showToast('Note created successfully');
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setFormError(getErrorMessage(err, 'Failed to save note'));
@@ -202,6 +206,7 @@ const DashboardPage = () => {
     try {
       const content = await file.text();
       await importNoteFile({ filename: file.name, content }, expectedUserId);
+      showToast(`Imported "${file.name}"`);
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not import file'));
@@ -222,6 +227,7 @@ const DashboardPage = () => {
     try {
       await deleteNote(noteToDelete);
       setNoteToDelete(null);
+      showToast('Note deleted', 'info');
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not delete note'));
@@ -248,6 +254,7 @@ const DashboardPage = () => {
     setActionError('');
     try {
       await togglePin(id, currentPin, revision);
+      showToast(currentPin ? 'Note unpinned' : 'Note pinned to top', 'info');
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not update pin status'));
@@ -268,6 +275,7 @@ const DashboardPage = () => {
     setActionError('');
     try {
       await toggleFavorite(id, currentFav, revision);
+      showToast(currentFav ? 'Removed from favorites' : 'Added to favorites', 'info');
       fetchNotes(latestFiltersRef.current).catch(() => {});
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not update favorite status'));
@@ -279,14 +287,36 @@ const DashboardPage = () => {
     setFilterParams((prev) => ({ ...prev, page: nextPage, limit: PAGE_LIMIT }));
   };
 
+  const hasActiveFilters = Boolean(
+    filterParams.search ||
+    filterParams.category ||
+    filterParams.tag ||
+    filterParams.pinned === 'true' ||
+    filterParams.favorite === 'true'
+  );
   const pinnedCount = notes.filter((n) => Boolean(n.is_pinned)).length;
   const favoriteCount = notes.filter((n) => Boolean(n.is_favorite)).length;
+  const matchingNotesCount = typeof pagination?.total === 'number'
+    ? pagination.total
+    : notes.length;
+  const categoryCount = new Set(
+    notes.map((n) => (n.category || 'General').trim()).filter(Boolean)
+  ).size;
+  const displayName = user?.name || user?.username || '';
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
+          <p className="text-xs font-medium text-muted tracking-wide mb-1">
+            {getGreeting()}{displayName ? `, ${displayName}` : ''} · {todayLabel}
+          </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-primary tracking-tight">
             My Notes
           </h1>
@@ -375,12 +405,75 @@ const DashboardPage = () => {
         </div>
       )}
 
+      {/* Workspace Stats Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <button
+          type="button"
+          onClick={() => handleSidebarFilter('all')}
+          className={`text-left p-4 rounded-xl border bg-surface shadow-card hover:border-accent transition-all duration-150 flex items-center justify-between ${
+            sidebarFilter === 'all' ? 'border-accent/60 ring-1 ring-accent/20' : 'border-subtle'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-medium text-muted">
+              {hasActiveFilters ? 'Matching Notes' : 'Total Notes'}
+            </p>
+            <p className="font-display text-2xl font-bold text-primary mt-0.5">{matchingNotesCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+            <FileText size={18} strokeWidth={1.75} />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSidebarFilter('pinned')}
+          className={`text-left p-4 rounded-xl border bg-surface shadow-card hover:border-accent transition-all duration-150 flex items-center justify-between ${
+            sidebarFilter === 'pinned' ? 'border-accent/60 ring-1 ring-accent/20' : 'border-subtle'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-medium text-muted">Pinned (Page)</p>
+            <p className="font-display text-2xl font-bold text-primary mt-0.5">{pinnedCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+            <Pin size={18} strokeWidth={1.75} />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSidebarFilter('favorite')}
+          className={`text-left p-4 rounded-xl border bg-surface shadow-card hover:border-accent transition-all duration-150 flex items-center justify-between ${
+            sidebarFilter === 'favorite' ? 'border-accent/60 ring-1 ring-accent/20' : 'border-subtle'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-medium text-muted">Favorites (Page)</p>
+            <p className="font-display text-2xl font-bold text-primary mt-0.5">{favoriteCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+            <Star size={18} strokeWidth={1.75} />
+          </span>
+        </button>
+
+        <div className="p-4 rounded-xl border border-subtle bg-surface shadow-card flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-muted">Categories</p>
+            <p className="font-display text-2xl font-bold text-primary mt-0.5">{categoryCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+            <FolderOpen size={18} strokeWidth={1.75} />
+          </span>
+        </div>
+      </div>
+
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Responsive Sidebar */}
         <Sidebar
           activeFilter={sidebarFilter}
           onSelectFilter={handleSidebarFilter}
-          totalCount={notes.length}
+          totalCount={matchingNotesCount}
           pinnedCount={pinnedCount}
           favoriteCount={favoriteCount}
         />
@@ -393,6 +486,8 @@ const DashboardPage = () => {
               onFilterChange={handleFilterChange}
               activeFilter={sidebarFilter}
               onFilterSelect={handleSidebarFilter}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
             />
           </div>
 
@@ -400,6 +495,7 @@ const DashboardPage = () => {
           <NoteList
             notes={notes}
             loading={loading}
+            viewMode={viewMode}
             onDelete={handleDeleteRequest}
             onPin={handlePin}
             onFavorite={handleFavorite}

@@ -208,6 +208,25 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
     }
   });
 
+  it('refuses to save when the API response has no note revision', async () => {
+    try {
+      const { revision, ...legacyNote } = existingNote;
+      /** @type {jest.Mock<Promise<NoteServiceResponse>, [number | string]>} */
+      const getNoteByIdMock = /** @type {unknown} */ (notesService.getNoteById);
+      getNoteByIdMock.mockResolvedValueOnce({
+        data: { data: { note: legacyNote } }
+      });
+      renderNoteDetail();
+
+      await waitFor(() => expect(screen.getByDisplayValue('Initial Title')).toBeInTheDocument());
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+      expect(screen.getByText(/did not provide a note revision/i)).toBeInTheDocument();
+      expect(notesService.updateNote).not.toHaveBeenCalled();
+    } catch (error) {
+      throw error;
+    }
+  });
+
   it('does not navigate away from another editor after the deleting editor unmounts', async () => {
     try {
       /** @type {((value: { data: { success: boolean } }) => void) | undefined} */
@@ -459,7 +478,6 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
       throw error;
     }
   });
-
   it('ignores stale Fetch Latest Note responses from an earlier editor visit', async () => {
     try {
       /** @type {((value: NoteServiceResponse) => void) | undefined} */
@@ -534,7 +552,6 @@ describe('NoteDetailPage Component (Note Editing & Deletion)', () => {
 
       expect(screen.queryByTestId('conflict-reconciliation-panel')).not.toBeInTheDocument();
       expect(screen.getByDisplayValue('Reopened Note 42')).toBeInTheDocument();
-
       fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
       await waitFor(() => {
         expect(updateNoteMock).toHaveBeenLastCalledWith('42', expect.objectContaining({

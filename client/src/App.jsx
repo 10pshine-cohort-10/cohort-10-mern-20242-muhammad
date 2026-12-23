@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastContext';
 import { useAuth } from './hooks/useAuth';
 import { useDebounce } from './hooks/useDebounce';
 import * as notesService from './services/notesService';
 import Navbar from './components/common/Navbar';
 import CommandPalette from './components/common/CommandPalette';
+import KeyboardShortcutsModal from './components/common/KeyboardShortcutsModal';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -26,6 +28,7 @@ import ProfilePage from './pages/ProfilePage';
  */
 function AppRoutes() {
   const [commandOpen, setCommandOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState('');
   const debouncedPaletteQuery = useDebounce(paletteQuery, 200);
   const [paletteState, setPaletteState] = useState(
@@ -33,6 +36,8 @@ function AppRoutes() {
   );
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -73,15 +78,29 @@ function AppRoutes() {
 
   useEffect(() => {
     /**
-     * Toggle command palette on Ctrl+K / Cmd+K.
+     * Toggle command palette on Ctrl+K / Cmd+K and shortcuts cheatsheet on '?'.
      * @param {KeyboardEvent} e
      */
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (isAuthenticated) {
+          setShortcutsOpen(false);
           setCommandOpen((prev) => !prev);
         }
+        return;
+      }
+
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && isAuthenticated) {
+        const target = /** @type {HTMLElement | null} */ (e.target);
+        const tag = target?.tagName?.toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+          return;
+        }
+        e.preventDefault();
+        setCommandOpen(false);
+        setPaletteQuery('');
+        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -93,7 +112,19 @@ function AppRoutes() {
 
   return (
     <div className="min-h-screen bg-canvas text-primary transition-colors duration-200">
-      <Navbar onOpenCommandPalette={() => setCommandOpen(true)} />
+      {!isAuthPage && (
+        <Navbar
+          onOpenCommandPalette={() => {
+            setShortcutsOpen(false);
+            setCommandOpen(true);
+          }}
+          onOpenShortcuts={() => {
+            setCommandOpen(false);
+            setPaletteQuery('');
+            setShortcutsOpen(true);
+          }}
+        />
+      )}
       <CommandPalette
         isOpen={isAuthenticated && commandOpen}
         onClose={() => {
@@ -103,6 +134,10 @@ function AppRoutes() {
         notes={scopedPaletteNotes}
         onQueryChange={setPaletteQuery}
         onNewNote={() => navigate('/dashboard?new=1')}
+      />
+      <KeyboardShortcutsModal
+        isOpen={isAuthenticated && shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
       <main>
         <Routes>
@@ -148,9 +183,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>
   );

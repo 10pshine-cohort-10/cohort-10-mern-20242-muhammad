@@ -27,7 +27,7 @@ const AuthSplitLayout = ({
   children,
 }) => {
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] grid grid-cols-1 lg:grid-cols-12 bg-canvas text-primary transition-colors duration-150">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-canvas text-primary transition-colors duration-150">
       {/* Left Editorial Column */}
       <div className="hidden lg:flex lg:col-span-6 bg-surface border-r border-subtle p-12 flex-col justify-between">
         <div className="flex items-center justify-between">
@@ -81,6 +81,9 @@ const AuthSplitLayout = ({
       {/* Right Form Column */}
       <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10 lg:p-12">
         <div className="w-full max-w-md space-y-6">
+          <div className="lg:hidden flex justify-center">
+            <InkwellLogo size="md" showTagline />
+          </div>
           <div className="flex items-center justify-between">
             <div className="inline-flex p-1 rounded-lg bg-surface border border-subtle">
               <Link
