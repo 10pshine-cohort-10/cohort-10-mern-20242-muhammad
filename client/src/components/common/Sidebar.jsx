@@ -3,6 +3,17 @@ import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { FileText, Pin, Star, Settings } from 'lucide-react';
 
+/** @typedef {import('../notes/SearchBar').SearchFilterOption} SearchFilterOption */
+/**
+ * @typedef {Object} SidebarProps
+ * @property {SearchFilterOption} [activeFilter]
+ * @property {(filter: SearchFilterOption) => void} onSelectFilter
+ * @property {number} [totalCount]
+ * @property {number} [pinnedCount]
+ * @property {number} [favoriteCount]
+ */
+
+/** @param {SidebarProps} props */
 const Sidebar = ({
   activeFilter = 'all',
   onSelectFilter,
@@ -12,6 +23,7 @@ const Sidebar = ({
 }) => {
   const location = useLocation();
 
+  /** @param {boolean} isActive */
   const itemClass = (isActive) =>
     `w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 ${
       isActive

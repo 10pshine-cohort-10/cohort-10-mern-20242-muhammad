@@ -1,6 +1,17 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
+/**
+ * @typedef {Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'onClick' | 'children'> & {
+ *   children: React.ReactNode,
+ *   type?: 'button' | 'submit' | 'reset',
+ *   variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost',
+ *   size?: 'sm' | 'md' | 'lg',
+ *   onClick?: React.MouseEventHandler<HTMLButtonElement>
+ * }} ButtonProps
+ */
+
+/** @param {ButtonProps} props */
 const Button = ({
   children,
   type = 'button',

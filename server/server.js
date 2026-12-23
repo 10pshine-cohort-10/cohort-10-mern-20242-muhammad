@@ -9,7 +9,7 @@ if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
 }
 
 const logger = require('./src/config/logger');
-const { ensureNotesSchemaColumns } = require('./src/models/notesModel');
+const { verifyNotesSchema } = require('./src/models/notesModel');
 /**
  * Handle uncaught exceptions gracefully.
  * @param {Error} err
@@ -27,14 +27,14 @@ const PORT = process.env.PORT || 5000;
 let server = null;
 
 /**
- * Initialize schema compatibility and start the HTTP server.
+ * Verify the migrated schema with the serving identity and start the HTTP server.
  * @returns {Promise<void>}
  */
 async function startServer() {
   try {
-    await ensureNotesSchemaColumns();
+    await verifyNotesSchema();
   } catch (err) {
-    logger.error({ err }, 'Notes schema initialization failed — shutting down');
+    logger.error({ err }, 'Notes schema verification failed — shutting down');
     process.exit(1);
   }
 

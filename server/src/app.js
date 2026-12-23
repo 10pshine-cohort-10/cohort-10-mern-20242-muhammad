@@ -16,7 +16,7 @@ app.use(
     origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'X-Expected-User-Id'],
   })
 );
 
@@ -49,13 +49,22 @@ app.get('/api/health', (req, res) => {
       status: 'UP',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      capabilities: {
+        accountBoundCreate: true,
+        accountBoundImport: true,
+        revisionGuardedUpdates: true,
+        conditionalFlagUpdates: true,
+      },
     },
   });
 });
 
 // Mount Routes
 app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/notes', require('./routes/notesRoutes'));
+const notesRoutes = require('./routes/notesRoutes');
+app.use('/api/notes', notesRoutes.router);
+// Versioned writes require their advertised account/revision preconditions.
+app.use('/api/v2/notes', notesRoutes.versionedRouter);
 app.use('/api/users', require('./routes/userRoutes'));
 
 // 404 handler

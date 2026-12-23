@@ -12,9 +12,10 @@ import { formatDate, truncateText } from '../../utils/helpers';
  * @typedef {Object} NoteCardProps
  * @property {NoteItem} note
  * @property {(id: number | string) => void} [onDelete]
- * @property {(id: number | string, isPinned: boolean) => void} [onPin]
- * @property {(id: number | string, isFavorite: boolean) => void} [onFavorite]
+ * @property {(id: number | string, isPinned: boolean, revision: number) => void} [onPin]
+ * @property {(id: number | string, isFavorite: boolean, revision: number) => void} [onFavorite]
  * @property {React.MouseEventHandler<HTMLElement>} [onClick]
+ * @property {boolean} [canMutateFlags]
  */
 
 /**
@@ -22,9 +23,10 @@ import { formatDate, truncateText } from '../../utils/helpers';
  * @param {NoteCardProps} props
  * @returns {JSX.Element}
  */
-const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
+const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick, canMutateFlags = false }) => {
   const isPinned = Boolean(note.is_pinned);
   const isFavorite = Boolean(note.is_favorite);
+  const hasValidRevision = Number.isSafeInteger(note.revision) && Number(note.revision) > 0;
   const tagList = note.tags
     ? String(note.tags)
         .split(',')
@@ -53,16 +55,17 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
+              disabled={!canMutateFlags || !hasValidRevision}
               onClick={(e) => {
                 e.stopPropagation();
-                onFavorite?.(note.id, isFavorite);
+                onFavorite?.(note.id, isFavorite, note.revision);
               }}
               className={`p-1.5 rounded-lg transition-colors duration-150 ${
                 isFavorite
                   ? 'text-accent bg-accent-soft'
                   : 'text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-primary hover:bg-canvas'
               }`}
-              title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              title={!canMutateFlags ? 'Unavailable while the API lacks conditional update support' : (isFavorite ? 'Remove from favorites' : 'Add to favorites')}
               aria-label={isFavorite ? 'Unfavorite note' : 'Favorite note'}
             >
               <Star
@@ -73,16 +76,17 @@ const NoteCard = ({ note, onDelete, onPin, onFavorite, onClick }) => {
             </button>
             <button
               type="button"
+              disabled={!canMutateFlags || !hasValidRevision}
               onClick={(e) => {
                 e.stopPropagation();
-                onPin?.(note.id, isPinned);
+                onPin?.(note.id, isPinned, note.revision);
               }}
               className={`p-1.5 rounded-lg transition-colors duration-150 ${
                 isPinned
                   ? 'text-accent bg-accent-soft'
                   : 'text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-primary hover:bg-canvas'
               }`}
-              title={isPinned ? 'Unpin note' : 'Pin note to top'}
+              title={!canMutateFlags ? 'Unavailable while the API lacks conditional update support' : (isPinned ? 'Unpin note' : 'Pin note to top')}
               aria-label={isPinned ? 'Unpin note' : 'Pin note'}
             >
               <Pin size={16} strokeWidth={1.75} />
@@ -143,6 +147,7 @@ NoteCard.propTypes = {
     tags: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
     is_pinned: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     is_favorite: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
+    revision: PropTypes.number,
     created_at: PropTypes.string,
     updated_at: PropTypes.string,
   }),

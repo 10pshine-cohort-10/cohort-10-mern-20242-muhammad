@@ -42,7 +42,7 @@ describe('CommandPalette Component', () => {
     const input = screen.getByPlaceholderText(/Type a command or search notes\.\.\./i);
     fireEvent.change(input, { target: { value: 'theme' } });
 
-    expect(screen.getByText(/Toggle color theme/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Toggle color theme/i })).toBeInTheDocument();
     expect(screen.queryByText('New note')).not.toBeInTheDocument();
   });
 

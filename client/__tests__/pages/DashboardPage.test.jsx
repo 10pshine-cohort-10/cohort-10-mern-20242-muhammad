@@ -3,10 +3,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import DashboardPage from '../../src/pages/DashboardPage';
 import * as useNotesHook from '../../src/hooks/useNotes';
+import * as useAuthHook from '../../src/hooks/useAuth';
+import * as notesService from '../../src/services/notesService';
 
 /** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
 
 jest.mock('../../src/hooks/useNotes');
+jest.mock('../../src/hooks/useAuth');
 jest.mock(
   '../../src/components/notes/NoteEditor',
   () =>
@@ -48,6 +51,12 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(notesService, 'getWriteCapabilities').mockResolvedValue({
+      accountBoundCreate: true,
+      accountBoundImport: true,
+      revisionGuardedUpdates: true,
+      conditionalFlagUpdates: true,
+    });
   });
 
   /**
@@ -55,6 +64,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
    * @returns {void}
    */
   const setupHook = (overrides = {}) => {
+    jest.spyOn(useAuthHook, 'useAuth').mockReturnValue({ user: { id: 1 } });
     jest.spyOn(useNotesHook, 'useNotes').mockReturnValue(/** @type {any} */ ({
       notes: [],
       loading: false,
@@ -106,90 +116,104 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
   });
 
   it('opens create note modal and creates a new note successfully', async () => {
-    mockCreateNote.mockResolvedValueOnce({
-      id: 3,
-      title: 'Sprint Retro',
-      content: '<p>Action items</p>',
-      is_pinned: 1
-    });
-    setupHook({ notes: sampleNotes });
-
-    render(
-      <BrowserRouter>
-        <DashboardPage />
-      </BrowserRouter>
-    );
-
-    fireEvent.click(screen.getByText(/New Note/i));
-
-    expect(screen.getByText('Create New Note')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Project Ideas/i), {
-      target: { value: 'Sprint Retro' }
-    });
-    fireEvent.change(screen.getByTestId('mock-editor'), {
-      target: { value: '<p>Action items</p>' }
-    });
-    fireEvent.click(screen.getByLabelText(/Pin this note to top/i));
-
-    fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
-
-    await waitFor(() => {
-      expect(mockCreateNote).toHaveBeenCalledWith({
+    try {
+      mockCreateNote.mockResolvedValueOnce({
+        id: 3,
         title: 'Sprint Retro',
         content: '<p>Action items</p>',
         is_pinned: 1
       });
-      expect(mockFetchNotes).toHaveBeenCalled();
-    });
+      setupHook({ notes: sampleNotes });
+
+      render(
+        <BrowserRouter>
+          <DashboardPage />
+        </BrowserRouter>
+      );
+
+      await waitFor(() => expect(screen.getByRole('button', { name: /New Note/i })).toBeEnabled());
+      fireEvent.click(screen.getByText(/New Note/i));
+
+      expect(screen.getByText('Create New Note')).toBeInTheDocument();
+
+      fireEvent.change(screen.getByPlaceholderText(/e\.g\. Project Ideas/i), {
+        target: { value: 'Sprint Retro' }
+      });
+      fireEvent.change(screen.getByTestId('mock-editor'), {
+        target: { value: '<p>Action items</p>' }
+      });
+      fireEvent.click(screen.getByLabelText(/Pin this note to top/i));
+
+      fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
+
+      await waitFor(() => {
+        expect(mockCreateNote).toHaveBeenCalledWith({
+          title: 'Sprint Retro',
+          content: '<p>Action items</p>',
+          is_pinned: 1
+        }, 1);
+        expect(mockFetchNotes).toHaveBeenCalled();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('displays validation error if note content is empty when creating note', async () => {
-    setupHook({ notes: [] });
+    try {
+      setupHook({ notes: [] });
 
-    render(
-      <BrowserRouter>
-        <DashboardPage />
-      </BrowserRouter>
-    );
+      render(
+        <BrowserRouter>
+          <DashboardPage />
+        </BrowserRouter>
+      );
 
-    fireEvent.click(screen.getByText(/New Note/i));
+      await waitFor(() => expect(screen.getByRole('button', { name: /New Note/i })).toBeEnabled());
+      fireEvent.click(screen.getByText(/New Note/i));
 
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Project Ideas/i), {
-      target: { value: 'Only Title' }
-    });
+      fireEvent.change(screen.getByPlaceholderText(/e\.g\. Project Ideas/i), {
+        target: { value: 'Only Title' }
+      });
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Note content cannot be empty')).toBeInTheDocument();
-      expect(mockCreateNote).not.toHaveBeenCalled();
-    });
+      await waitFor(() => {
+        expect(screen.getByText('Note content cannot be empty')).toBeInTheDocument();
+        expect(mockCreateNote).not.toHaveBeenCalled();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 
   it('opens delete confirmation modal and deletes note upon confirmation', async () => {
-    mockDeleteNote.mockResolvedValueOnce();
-    setupHook({ notes: sampleNotes });
+    try {
+      mockDeleteNote.mockResolvedValueOnce();
+      setupHook({ notes: sampleNotes });
 
-    render(
-      <BrowserRouter>
-        <DashboardPage />
-      </BrowserRouter>
-    );
+      render(
+        <BrowserRouter>
+          <DashboardPage />
+        </BrowserRouter>
+      );
 
-    const deleteButtons = screen.getAllByLabelText(/Delete note/i);
-    fireEvent.click(deleteButtons[0]);
+      const deleteButtons = screen.getAllByLabelText(/Delete note/i);
+      fireEvent.click(deleteButtons[0]);
 
-    expect(
-      screen.getByText(/Are you sure you want to permanently delete this note\?/i)
-    ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Are you sure you want to permanently delete this note\?/i)
+      ).toBeInTheDocument();
 
-    const confirmBtn = screen.getByRole('button', { name: /Confirm Delete/i });
-    fireEvent.click(confirmBtn);
+      const confirmBtn = screen.getByRole('button', { name: /Confirm Delete/i });
+      fireEvent.click(confirmBtn);
 
-    await waitFor(() => {
-      expect(mockDeleteNote).toHaveBeenCalledWith(1);
-      expect(mockFetchNotes).toHaveBeenCalled();
-    });
+      await waitFor(() => {
+        expect(mockDeleteNote).toHaveBeenCalledWith(1);
+        expect(mockFetchNotes).toHaveBeenCalled();
+      });
+    } catch (error) {
+      throw error;
+    }
   });
 });
