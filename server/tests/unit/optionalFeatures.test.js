@@ -242,6 +242,23 @@ describe('Optional Advanced Features (Export, Import, Socket.IO Realtime, Catego
         throw error;
       }
     });
+
+    it('escapes plain-text angle brackets in JSON, validates metadata types, and limits metadata by Unicode code points', () => {
+      const emojiTitle = '😀'.repeat(260);
+      const parsed = parseImportedFile({
+        filename: 'fallback-name.json',
+        content: JSON.stringify({
+          title: emojiTitle,
+          content: 'a < b and c > d',
+          category: { invalid: true },
+          tags: ['alpha', 123, null, 'beta'],
+        }),
+      });
+      expect(Array.from(parsed.title).length).to.equal(255);
+      expect(parsed.category).to.equal('General');
+      expect(parsed.tags).to.equal('alpha, beta');
+      expect(parsed.content).to.equal('<p>a &lt; b and c &gt; d</p>');
+    });
   });
 
   // ─── 3. Real-Time Updates using Socket.IO ──────────────────────────────────
