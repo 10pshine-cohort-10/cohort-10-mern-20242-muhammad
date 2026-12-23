@@ -4,6 +4,18 @@ const AppError = require('./AppError');
 const { sanitizePlainText, sanitizeRichContent } = require('./sanitize');
 
 const ALLOWED_EXTENSIONS = ['.txt', '.md', '.html', '.json'];
+const ALLOWED_HTML_TAG_REGEX =
+  /<\/?(?:h[1-3]|p|br|strong|em|u|s|ul|ol|li|blockquote|code|pre|a)(?:[\t\n\f\r /]|>)/i;
+
+/**
+ * Truncate a string to at most maxCodePoints Unicode code points without splitting surrogate pairs.
+ * @param {string} value
+ * @param {number} maxCodePoints
+ * @returns {string}
+ */
+function limitCodePoints(value, maxCodePoints) {
+  return Array.from(value).slice(0, maxCodePoints).join('');
+}
 
 /** @param {string} value */
 function escapeHtmlText(value) {
@@ -101,19 +113,30 @@ function parseJsonFile(content, fallbackTitle, fallbackCategory, fallbackTags) {
     };
   }
   const contentStr = String(parsed.content);
-  const htmlContent = contentStr.includes('<') ? contentStr : plainTextToHtml(parsed.content);
+  const htmlContent = ALLOWED_HTML_TAG_REGEX.test(contentStr)
+    ? contentStr
+    : plainTextToHtml(parsed.content);
+
+  const rawTitle =
+    typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : fallbackTitle;
+  const rawCategory =
+    typeof parsed.category === 'string' && parsed.category.trim()
+      ? parsed.category
+      : fallbackCategory;
 
   let parsedTags = fallbackTags;
   if (Array.isArray(parsed.tags)) {
-    parsedTags = parsed.tags.join(', ');
-  } else if (parsed.tags) {
+    parsedTags = parsed.tags
+      .filter((/** @type {unknown} */ tag) => typeof tag === 'string' && tag.trim().length > 0)
+      .join(', ');
+  } else if (typeof parsed.tags === 'string') {
     parsedTags = parsed.tags;
   }
 
   return {
-    rawTitle: parsed.title || fallbackTitle,
+    rawTitle,
     rawHtml: htmlContent,
-    rawCategory: parsed.category || fallbackCategory,
+    rawCategory,
     rawTags: parsedTags,
   };
 }
@@ -215,10 +238,10 @@ function parseImportedFile({ filename = '', content, category, tags, literal = f
   const cleanTags = sanitizePlainText(rawTags);
 
   return {
-    title: cleanTitle.slice(0, 255),
+    title: limitCodePoints(cleanTitle, 255),
     content: cleanContent,
-    category: cleanCategory.slice(0, 100),
-    tags: cleanTags.slice(0, 255),
+    category: limitCodePoints(cleanCategory, 100),
+    tags: limitCodePoints(cleanTags, 255),
   };
 }
 
