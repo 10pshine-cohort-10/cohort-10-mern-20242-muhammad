@@ -149,7 +149,12 @@ Get-Content database/schema.sql | & "C:\xampp\mysql\bin\mysql.exe" -u root -p
 
 # Or if mysql is on your PATH (or after adding C:\xampp\mysql\bin to PATH):
 Get-Content database/schema.sql | mysql -u root -p
+
+# Or import through the Compose MySQL container:
+Get-Content -Raw database/schema.sql | docker compose exec -T mysql mysql -u root -prootpassword
 ```
+
+Compose initializes the schema automatically when it creates a fresh MySQL data volume. The init script does not rerun for an existing volume; use one of the import commands above when setting up an existing database.
 
 ### Step 2: Install Dependencies
 ```powershell
@@ -210,6 +215,15 @@ try {
 ---
 
 ## 7. Frontend and Backend Commands
+
+After installing dependencies and configuring `server/.env` and `client/.env`, run the notes migration before starting the API. The migration needs an identity allowed to alter `notes` and create the revision trigger. For production, set `DB_MIGRATION_USER` and `DB_MIGRATION_PASSWORD` for the migration; the API's `DB_USER` needs serving permissions and visibility of the required schema metadata. API startup verifies the migrated schema read-only before listening.
+
+```powershell
+# Run from the repository root, after configuring the environment:
+npm run db:migrate --prefix server
+npm start --prefix server
+npm run dev --prefix client
+```
 
 ### Backend (`notes-app/server`)
 | Command | Description |

@@ -23,6 +23,8 @@ const MAX_LIMIT = 100;
  * @property {number|boolean|string} [is_pinned]
  * @property {number|boolean|string} [is_favorite]
  * @property {number|string} [expected_revision]
+ * @property {number|boolean} [expected_is_pinned]
+ * @property {number|boolean} [expected_is_favorite]
  */
 
 /**
@@ -98,13 +100,13 @@ function toFlag(value) {
  * @param {{ preSanitized?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }, { preSanitized = false } = {}) {
+async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }, options = {}) {
   try {
-    const cleanTitle = preSanitized ? String(title || '').trim() : sanitizePlainText(title);
+    const cleanTitle = options.preSanitized ? String(title || '').trim() : sanitizePlainText(title);
     if (!cleanTitle) {
       throw new AppError('Title is required and must contain readable text', 400, 'VALIDATION_ERROR');
     }
-    const cleanContent = sanitizeRichContent(content || '');
+    const cleanContent = options.preSanitized ? String(content || '') : sanitizeRichContent(content || '');
 
     /** @type {CreateNoteInput} */
     const createPayload = {
@@ -115,10 +117,14 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
     };
 
     if (category !== undefined) {
-      createPayload.category = (preSanitized ? String(category || '').trim() : sanitizePlainText(category)) || 'General';
+      createPayload.category = options.preSanitized
+        ? String(category || 'General').trim() || 'General'
+        : sanitizePlainText(category) || 'General';
     }
     if (tags !== undefined) {
-      createPayload.tags = preSanitized ? String(tags || '').trim() : normalizeTags(tags);
+      createPayload.tags = options.preSanitized
+        ? String(tags || '').trim().slice(0, 255)
+        : normalizeTags(tags);
     }
     if (is_favorite !== undefined) {
       createPayload.is_favorite = toFlag(is_favorite);
@@ -238,7 +244,7 @@ async function getNoteById(noteId, userId) {
  * @param {Partial<NotePayload>} payload
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision }) {
+async function updateNote(noteId, userId, { title, content, category, tags, is_pinned, is_favorite, expected_revision, expected_is_pinned, expected_is_favorite }) {
   try {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
@@ -286,9 +292,17 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
       fields.is_favorite = toFlag(is_favorite);
     }
 
-    const updatedNote = expected_revision !== undefined
-      ? await notesModel.update(noteId, userId, fields, Number(expected_revision))
-      : await notesModel.update(noteId, userId, fields);
+    const expectedFlags = {
+      ...(expected_is_pinned === undefined ? {} : { is_pinned: toFlag(expected_is_pinned) }),
+      ...(expected_is_favorite === undefined ? {} : { is_favorite: toFlag(expected_is_favorite) }),
+    };
+    const updatedNote = await notesModel.update(
+      noteId,
+      userId,
+      fields,
+      expected_revision === undefined ? undefined : Number(expected_revision),
+      expectedFlags
+    );
     emitNoteEvent(userId, 'note:updated', { note: updatedNote });
     return updatedNote;
   } catch (err) {
@@ -472,15 +486,18 @@ async function exportNote(noteId, userId, format = 'txt') {
  * @param {{ literal?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function importNote(userId, { filename, content }, { literal = false } = {}) {
+async function importNote(userId, { filename, content }, options = {}) {
   try {
-    if (typeof content !== 'string' || (!literal && typeof filename !== 'string')) {
-      throw new AppError('Imported filename and content are required', 400, 'VALIDATION_ERROR');
+    if (typeof content !== 'string' || !content.trim()) {
+      throw new AppError('Imported content is required', 400, 'VALIDATION_ERROR');
+    }
+    if (filename !== undefined && filename !== null && typeof filename !== 'string') {
+      throw new AppError('Imported filename must be a string', 400, 'VALIDATION_ERROR');
     }
     const parsed = parseImportedFile({
-      filename: typeof filename === 'string' ? filename : '',
+      filename: filename || '',
       content,
-      literal,
+      literal: Boolean(options.literal),
     });
     return await createNote(
       userId,

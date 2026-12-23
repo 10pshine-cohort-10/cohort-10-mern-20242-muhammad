@@ -11,14 +11,15 @@ import Button from '../common/Button';
  * @property {NoteItem[]} [notes]
  * @property {boolean} [loading]
  * @property {(id: number | string) => void} [onDelete]
- * @property {(id: number | string, current: boolean) => void} [onPin]
- * @property {(id: number | string, current: boolean) => void} [onFavorite]
+ * @property {(id: number | string, current: boolean, revision: number) => void} [onPin]
+ * @property {(id: number | string, current: boolean, revision: number) => void} [onFavorite]
  * @property {(id: number | string) => void} [onNoteClick]
  * @property {() => void} [onCreateNote]
+ * @property {boolean} [canMutateFlags]
  */
 
 /** @param {NoteListProps} props */
-const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, onNoteClick, onCreateNote }) => {
+const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, onNoteClick, onCreateNote, canMutateFlags = false }) => {
   if (loading) {
     return (
       <div className="py-16">
@@ -58,6 +59,7 @@ const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, on
           onDelete={onDelete}
           onPin={onPin}
           onFavorite={onFavorite}
+          canMutateFlags={canMutateFlags}
           onClick={() => onNoteClick?.(note.id)}
         />
       ))}
@@ -73,6 +75,7 @@ NoteList.propTypes = {
   onFavorite: PropTypes.func,
   onNoteClick: PropTypes.func,
   onCreateNote: PropTypes.func,
+  canMutateFlags: PropTypes.bool,
 };
 
 export default NoteList;

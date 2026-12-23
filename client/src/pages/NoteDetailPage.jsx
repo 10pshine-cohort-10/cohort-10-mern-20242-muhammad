@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Pin, Star, Download, Trash2, Save, RefreshCw } from 'lucide-react';
-import DOMPurify from 'dompurify';
 import NoteEditor from '../components/notes/NoteEditor';
 import ConfirmDeleteModal from '../components/common/ConfirmDeleteModal';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
+import DOMPurify from 'dompurify';
 import * as notesService from '../services/notesService';
 import { formatDate, getErrorMessage } from '../utils/helpers';
 
@@ -130,6 +130,7 @@ const formatServerContentWithLinks = (html) => {
 const NoteDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -166,6 +167,9 @@ const NoteDetailPage = () => {
   const editorVisitRef = useRef(0);
   /** @type {React.MutableRefObject<number>} */
   const latestFetchGenRef = useRef(0);
+  /** @type {React.MutableRefObject<string>} */
+  const activeLocationKeyRef = useRef(location.key);
+  activeLocationKeyRef.current = location.key;
   /** @type {React.MutableRefObject<boolean>} */
   const isMountedRef = useRef(true);
 
@@ -176,6 +180,10 @@ const NoteDetailPage = () => {
     };
   }, []);
 
+  useEffect(() => {
+    setDeleting(false);
+    setConfirmDeleteOpen(false);
+  }, [location.key]);
   /**
    * @param {NoteItem} note
    */
@@ -395,15 +403,21 @@ const NoteDetailPage = () => {
   };
 
   const handleDelete = async () => {
+    const deleteLocationKey = location.key;
     setDeleting(true);
     try {
       await notesService.deleteNote(id);
-      setConfirmDeleteOpen(false);
-      navigate('/dashboard');
+      if (isMountedRef.current && activeLocationKeyRef.current === deleteLocationKey) {
+        setConfirmDeleteOpen(false);
+        navigate('/dashboard');
+      }
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to delete note'));
-      setDeleting(false);
-      setConfirmDeleteOpen(false);
+      if (isMountedRef.current && activeLocationKeyRef.current === deleteLocationKey) {
+        setError(getErrorMessage(err, 'Failed to delete note'));
+        setConfirmDeleteOpen(false);
+      }
+    } finally {
+      if (isMountedRef.current && activeLocationKeyRef.current === deleteLocationKey) setDeleting(false);
     }
   };
 

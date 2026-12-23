@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import DashboardPage from '../../src/pages/DashboardPage';
 import * as useNotesHook from '../../src/hooks/useNotes';
 import * as useAuthHook from '../../src/hooks/useAuth';
+import * as notesService from '../../src/services/notesService';
 
 /** @typedef {import('../../src/services/notesService').NoteItem} NoteItem */
 
@@ -50,6 +51,12 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(notesService, 'getWriteCapabilities').mockResolvedValue({
+      accountBoundCreate: true,
+      accountBoundImport: true,
+      revisionGuardedUpdates: true,
+      conditionalFlagUpdates: true,
+    });
   });
 
   /**
@@ -124,6 +131,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
         </BrowserRouter>
       );
 
+      await waitFor(() => expect(screen.getByRole('button', { name: /New Note/i })).toBeEnabled());
       fireEvent.click(screen.getByText(/New Note/i));
 
       expect(screen.getByText('Create New Note')).toBeInTheDocument();
@@ -161,6 +169,7 @@ describe('DashboardPage Component (Dashboard, Note Creation & Deletion)', () => 
         </BrowserRouter>
       );
 
+      await waitFor(() => expect(screen.getByRole('button', { name: /New Note/i })).toBeEnabled());
       fireEvent.click(screen.getByText(/New Note/i));
 
       fireEvent.change(screen.getByPlaceholderText(/e\.g\. Project Ideas/i), {
