@@ -144,7 +144,10 @@ notes-app/
 From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# If the host MySQL client is installed:
+# Using XAMPP MySQL CLI from PowerShell:
+Get-Content database/schema.sql | & "C:\xampp\mysql\bin\mysql.exe" -u root -p
+
+# Or if mysql is on your PATH (or after adding C:\xampp\mysql\bin to PATH):
 Get-Content database/schema.sql | mysql -u root -p
 
 # Or import through the Compose MySQL container:
@@ -191,6 +194,24 @@ Copy `client/.env.example` to `client/.env`:
 VITE_API_URL=http://localhost:5000/api
 ```
 
+### Run Notes Schema Migration (Setup & Upgrades)
+After configuring `server/.env` (with `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TEST_NAME`, and credentials permitted to alter `notes` and create `notes_revision_guard`—such as `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` in production, or `DB_USER` / `DB_PASSWORD` in development), run the migration before starting the API (and also in test mode for an existing `DB_TEST_NAME` database before running integration tests):
+```powershell
+# From client/ (Step 2), enter server/ and run the migration for DB_NAME
+cd ../server
+npm run db:migrate
+
+# Also migrate an existing DB_TEST_NAME database before running integration tests
+$previousNodeEnv = $env:NODE_ENV
+try {
+  $env:NODE_ENV = "test"
+  npm run db:migrate
+} finally {
+  $env:NODE_ENV = $previousNodeEnv
+}
+```
+*(API startup only runs read-only schema verification via `verifyNotesSchema()` using the serving account, which only requires DML privileges when `db:migrate` is run separately with migration credentials.)*
+
 ---
 
 ## 7. Frontend and Backend Commands
@@ -209,6 +230,7 @@ npm run dev --prefix client
 | :--- | :--- |
 | `npm run dev` | Start backend in development mode with `nodemon` (`http://localhost:5000`) |
 | `npm start` | Start backend in production mode (`node server.js`) |
+| `npm run db:migrate` | Apply required `notes` columns and `notes_revision_guard` trigger before starting the API |
 | `npm run db:test` | Verify MySQL connection pool and execute sample CRUD transaction |
 
 ### Frontend (`notes-app/client`)
