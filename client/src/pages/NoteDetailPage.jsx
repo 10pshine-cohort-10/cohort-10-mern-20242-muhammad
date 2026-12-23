@@ -141,19 +141,24 @@ const NoteDetailPage = () => {
     const saveId = ++latestSaveIdRef.current;
     const isCurrentSave = () =>
       activeRouteIdRef.current === savedRouteId && latestSaveIdRef.current === saveId;
+    const submittedTitle = title;
+    const submittedContent = content;
     const submittedCategory = category;
+    const submittedTags = tags;
+    const submittedPinned = isPinned;
+    const submittedFavorite = isFavorite;
     setSaving(true);
     setError('');
     setSuccessMsg('');
     try {
       /** @type {UpdateNoteRequest} */
       const payload = {
-        title: title.trim(),
-        content,
-        category: category.trim(),
-        tags: tags.trim(),
-        is_pinned: isPinned ? 1 : 0,
-        is_favorite: isFavorite ? 1 : 0,
+        title: submittedTitle.trim(),
+        content: submittedContent,
+        category: submittedCategory.trim(),
+        tags: submittedTags.trim(),
+        is_pinned: submittedPinned ? 1 : 0,
+        is_favorite: submittedFavorite ? 1 : 0,
         expected_revision: Number(revision),
       };
 
@@ -161,21 +166,23 @@ const NoteDetailPage = () => {
       if (!isCurrentSave()) return;
       /** @type {NoteItem | undefined} */
       const updated = response?.data?.data?.note;
+      const categoryApplied =
+        updated?.category !== undefined && latestCategoryRef.current === submittedCategory;
       if (updated) {
         setUpdatedAt(updated.updated_at ?? null);
         setRevision(updated.revision);
-        if (updated.category !== undefined && latestCategoryRef.current === submittedCategory) {
+        if (categoryApplied) {
           setCategory(updated.category);
         }
       }
       setSavedSnapshot(
         JSON.stringify({
-          title: payload.title,
-          content: payload.content,
-          category: updated?.category ?? payload.category,
-          tags: payload.tags,
-          isPinned,
-          isFavorite,
+          title: submittedTitle,
+          content: submittedContent,
+          category: categoryApplied ? updated.category : submittedCategory,
+          tags: submittedTags,
+          isPinned: submittedPinned,
+          isFavorite: submittedFavorite,
         })
       );
       setSuccessMsg('Note saved successfully!');

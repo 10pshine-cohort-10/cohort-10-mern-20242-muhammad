@@ -232,9 +232,16 @@ const DashboardPage = () => {
     setFilterParams((prev) => ({ ...prev, page: nextPage, limit: PAGE_LIMIT }));
   };
 
+  const hasActiveFilters = Boolean(
+    filterParams.search ||
+    filterParams.category ||
+    filterParams.tag ||
+    filterParams.pinned === 'true' ||
+    filterParams.favorite === 'true'
+  );
   const pinnedCount = notes.filter((n) => Boolean(n.is_pinned)).length;
   const favoriteCount = notes.filter((n) => Boolean(n.is_favorite)).length;
-  const totalNotesCount = typeof pagination?.total === 'number' && pagination.total > 0
+  const matchingNotesCount = typeof pagination?.total === 'number'
     ? pagination.total
     : notes.length;
   const categoryCount = new Set(
@@ -333,8 +340,10 @@ const DashboardPage = () => {
           }`}
         >
           <div>
-            <p className="text-xs font-medium text-muted">Total Notes</p>
-            <p className="font-display text-2xl font-bold text-primary mt-0.5">{totalNotesCount}</p>
+            <p className="text-xs font-medium text-muted">
+              {hasActiveFilters ? 'Matching Notes' : 'Total Notes'}
+            </p>
+            <p className="font-display text-2xl font-bold text-primary mt-0.5">{matchingNotesCount}</p>
           </div>
           <span className="p-2.5 rounded-lg bg-accent-soft text-accent" aria-hidden="true">
             <FileText size={18} strokeWidth={1.75} />
@@ -389,7 +398,7 @@ const DashboardPage = () => {
         <Sidebar
           activeFilter={sidebarFilter}
           onSelectFilter={handleSidebarFilter}
-          totalCount={totalNotesCount}
+          totalCount={matchingNotesCount}
           pinnedCount={pinnedCount}
           favoriteCount={favoriteCount}
         />

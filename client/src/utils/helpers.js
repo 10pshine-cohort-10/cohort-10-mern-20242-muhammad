@@ -67,13 +67,24 @@ export const getGreeting = (now = new Date()) => {
  */
 export const getTextStats = (html) => {
   if (!html) return { words: 0, chars: 0, readingMinutes: 0 };
-  const fragment = DOMPurify.sanitize(html, {
+  const safeMarkup = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      'p', 'div', 'br', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'blockquote', 'pre', 'tr', 'td', 'th', 'hr',
+    ],
+    ALLOWED_ATTR: [],
+  });
+  const separatedMarkup = safeMarkup.replace(
+    /<\/?(?:p|div|br|li|h[1-6]|blockquote|pre|tr|td|th|hr)\b[^>]*>/gi,
+    ' '
+  );
+  const fragment = DOMPurify.sanitize(separatedMarkup, {
     ALLOWED_TAGS: [],
     RETURN_DOM_FRAGMENT: true,
   });
-  const plain = (fragment.textContent || '').trim();
+  const plain = (fragment.textContent || '').replace(/\s+/g, ' ').trim();
   if (!plain) return { words: 0, chars: 0, readingMinutes: 0 };
-  const words = plain.split(/\s+/).filter(Boolean).length;
+  const words = plain.split(' ').length;
   const chars = plain.length;
   const readingMinutes = Math.max(1, Math.ceil(words / 200));
   return { words, chars, readingMinutes };

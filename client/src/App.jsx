@@ -85,6 +85,7 @@ function AppRoutes() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (isAuthenticated) {
+          setShortcutsOpen(false);
           setCommandOpen((prev) => !prev);
         }
         return;
@@ -97,6 +98,8 @@ function AppRoutes() {
           return;
         }
         e.preventDefault();
+        setCommandOpen(false);
+        setPaletteQuery('');
         setShortcutsOpen((prev) => !prev);
       }
     };
@@ -111,8 +114,15 @@ function AppRoutes() {
     <div className="min-h-screen bg-canvas text-primary transition-colors duration-200">
       {!isAuthPage && (
         <Navbar
-          onOpenCommandPalette={() => setCommandOpen(true)}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onOpenCommandPalette={() => {
+            setShortcutsOpen(false);
+            setCommandOpen(true);
+          }}
+          onOpenShortcuts={() => {
+            setCommandOpen(false);
+            setPaletteQuery('');
+            setShortcutsOpen(true);
+          }}
         />
       )}
       <CommandPalette
