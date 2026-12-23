@@ -49,15 +49,22 @@ app.get('/api/health', (req, res) => {
       status: 'UP',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      capabilities: {
+        accountBoundCreate: true,
+        accountBoundImport: true,
+        revisionGuardedUpdates: true,
+        conditionalFlagUpdates: true,
+      },
     },
   });
 });
 
 // Mount Routes
 app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/notes', require('./routes/notesRoutes'));
-// Versioned note writes enforce expected revisions and account ownership headers.
-app.use('/api/v2/notes', require('./routes/notesRoutes'));
+const notesRoutes = require('./routes/notesRoutes');
+app.use('/api/notes', notesRoutes.router);
+// Versioned writes require their advertised account/revision preconditions.
+app.use('/api/v2/notes', notesRoutes.versionedRouter);
 app.use('/api/users', require('./routes/userRoutes'));
 
 // 404 handler

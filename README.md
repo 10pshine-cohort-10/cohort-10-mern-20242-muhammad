@@ -141,15 +141,17 @@ notes-app/
 - **MySQL 8.0+** (via XAMPP / local MySQL server on port `3306`, or Docker)
 
 ### Step 1: Database Setup (MySQL)
-Start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
+From the repository root, start your local MySQL server (e.g., via XAMPP Control Panel -> Start MySQL) and import [database/schema.sql](database/schema.sql), which creates both `notes_app` (development/production) and `notes_app_test` (isolated integration test database):
 
 ```powershell
-# Using XAMPP MySQL on Windows:
-C:\xampp\mysql\bin\mysql.exe -u root -e "source c:/Users/Farhan/Desktop/10pearls/notes-app/database/schema.sql"
+# If the host MySQL client is installed:
+Get-Content database/schema.sql | mysql -u root -p
 
-# Or using standard MySQL CLI:
-mysql -u root -p < database/schema.sql
+# Or import through the Compose MySQL container:
+Get-Content -Raw database/schema.sql | docker compose exec -T mysql mysql -u root -prootpassword
 ```
+
+Compose initializes the schema automatically when it creates a fresh MySQL data volume. The init script does not rerun for an existing volume; use one of the import commands above when setting up an existing database.
 
 ### Step 2: Install Dependencies
 ```powershell
@@ -201,6 +203,15 @@ npm run db:migrate
 ---
 
 ## 7. Frontend and Backend Commands
+
+After installing dependencies and configuring `server/.env` and `client/.env`, run the notes migration before starting the API. The migration needs an identity allowed to alter `notes` and create the revision trigger. For production, set `DB_MIGRATION_USER` and `DB_MIGRATION_PASSWORD` for the migration; the API's `DB_USER` needs serving permissions and visibility of the required schema metadata. API startup verifies the migrated schema read-only before listening.
+
+```powershell
+# Run from the repository root, after configuring the environment:
+npm run db:migrate --prefix server
+npm start --prefix server
+npm run dev --prefix client
+```
 
 ### Backend (`notes-app/server`)
 | Command | Description |
