@@ -226,7 +226,10 @@ async function importNote(req, res, next) {
       throw new AppError('The signed-in account changed. Reload before importing this note.', 409, 'ACCOUNT_CHANGED');
     }
     const { filename, content } = req.body;
-    const note = await notesService.importNote(req.user.userId, { filename, content });
+    const isStructuredImport = res.locals?.importMode === 'structured';
+    const note = isStructuredImport
+      ? await notesService.importNote(req.user.userId, { filename, content })
+      : await notesService.importNote(req.user.userId, { filename, content }, { literal: true });
     logger.info({ event: 'note.imported', userId: req.user.userId, noteId: note.id }, 'Note imported successfully');
     return res.status(201).json({
       success: true,

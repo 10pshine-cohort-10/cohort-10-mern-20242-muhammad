@@ -46,7 +46,7 @@ async function query(sql, params) {
  * @param {string} sql
  * @returns {Promise<[import('mysql2/promise').QueryResult, import('mysql2/promise').FieldPacket[]]>}
  */
-async function queryText(sql) {
+function queryText(sql) {
   return pool.query(sql);
 }
 

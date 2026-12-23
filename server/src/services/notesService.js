@@ -4,6 +4,8 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const notesModel = require('../models/notesModel');
 const { sanitizePlainText, sanitizeRichContent, decodeHtmlEntities } = require('../utils/sanitize');
+const { parseImportedFile } = require('../utils/importer');
+const { emitNoteEvent } = require('../utils/realtime');
 const AppError = require('../utils/AppError');
 
 const FONT_REGULAR_PATH = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
@@ -95,15 +97,16 @@ function toFlag(value) {
  * Creates a new note for the authenticated user.
  * @param {number} userId
  * @param {NotePayload} payload
+ * @param {{ preSanitized?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }) {
+async function createNote(userId, { title, content, category, tags, is_pinned, is_favorite }, options = {}) {
   try {
-    const cleanTitle = sanitizePlainText(title);
+    const cleanTitle = options.preSanitized ? String(title || '').trim() : sanitizePlainText(title);
     if (!cleanTitle) {
       throw new AppError('Title is required and must contain readable text', 400, 'VALIDATION_ERROR');
     }
-    const cleanContent = sanitizeRichContent(content || '');
+    const cleanContent = options.preSanitized ? String(content || '') : sanitizeRichContent(content || '');
 
     /** @type {CreateNoteInput} */
     const createPayload = {
@@ -114,16 +117,22 @@ async function createNote(userId, { title, content, category, tags, is_pinned, i
     };
 
     if (category !== undefined) {
-      createPayload.category = sanitizePlainText(category) || 'General';
+      createPayload.category = options.preSanitized
+        ? String(category || 'General').trim() || 'General'
+        : sanitizePlainText(category) || 'General';
     }
     if (tags !== undefined) {
-      createPayload.tags = normalizeTags(tags);
+      createPayload.tags = options.preSanitized
+        ? String(tags || '').trim().slice(0, 255)
+        : normalizeTags(tags);
     }
     if (is_favorite !== undefined) {
       createPayload.is_favorite = toFlag(is_favorite);
     }
 
-    return await notesModel.create(createPayload);
+    const note = await notesModel.create(createPayload);
+    emitNoteEvent(userId, 'note:created', { note });
+    return note;
   } catch (err) {
     throw err;
   }
@@ -275,13 +284,15 @@ async function updateNote(noteId, userId, { title, content, category, tags, is_p
       ...(expected_is_pinned === undefined ? {} : { is_pinned: toFlag(expected_is_pinned) }),
       ...(expected_is_favorite === undefined ? {} : { is_favorite: toFlag(expected_is_favorite) }),
     };
-    return await notesModel.update(
+    const updatedNote = await notesModel.update(
       noteId,
       userId,
       fields,
       expected_revision === undefined ? undefined : Number(expected_revision),
       expectedFlags
     );
+    emitNoteEvent(userId, 'note:updated', { note: updatedNote });
+    return updatedNote;
   } catch (err) {
     throw err;
   }
@@ -298,23 +309,10 @@ async function deleteNote(noteId, userId) {
     const note = await notesModel.findById(noteId, userId);
     assertOwnership(note, userId);
     await notesModel.deleteById(noteId, userId);
+    emitNoteEvent(userId, 'note:deleted', { noteId: Number(noteId) });
   } catch (err) {
     throw err;
   }
-}
-
-/**
- * Escape raw HTML special characters so imported text remains literal and non-executable.
- * @param {string} str
- * @returns {string}
- */
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -473,30 +471,32 @@ async function exportNote(noteId, userId, format = 'txt') {
  * Import a note from uploaded text/markdown filename and content.
  * @param {number} userId
  * @param {{ filename?: string, content?: string }} payload
+ * @param {{ literal?: boolean }} [options]
  * @returns {Promise<import('../models/notesModel').NoteRow>}
  */
-async function importNote(userId, { filename, content }) {
+async function importNote(userId, { filename, content }, options = {}) {
   try {
     if (typeof content !== 'string' || !content.trim()) {
-      throw new AppError('Imported file content cannot be empty', 400, 'VALIDATION_ERROR');
+      throw new AppError('Imported content is required', 400, 'VALIDATION_ERROR');
     }
-    const baseName = typeof filename === 'string' && filename.trim()
-      ? filename.trim().replace(/\.[^.]+$/, '')
-      : 'Imported Note';
-    const cleanBaseTitle = sanitizePlainText(baseName);
-    if (cleanBaseTitle.length > 255) {
-      throw new AppError('Title must not exceed 255 characters', 400, 'VALIDATION_ERROR');
+    if (filename !== undefined && filename !== null && typeof filename !== 'string') {
+      throw new AppError('Imported filename must be a string', 400, 'VALIDATION_ERROR');
     }
-    const titleToSave = cleanBaseTitle ? baseName : 'Imported Note';
-    const escapedLines = content
-      .split(/\r?\n/)
-      .map((line) => `<p>${escapeHtml(line)}</p>`)
-      .join('');
-    return await createNote(userId, {
-      title: titleToSave,
-      content: escapedLines,
-      category: 'General',
+    const parsed = parseImportedFile({
+      filename: filename || '',
+      content,
+      literal: Boolean(options.literal),
     });
+    return await createNote(
+      userId,
+      {
+        title: parsed.title,
+        content: parsed.content,
+        category: parsed.category,
+        tags: parsed.tags,
+      },
+      { preSanitized: true }
+    );
   } catch (err) {
     throw err;
   }
