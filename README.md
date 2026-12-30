@@ -172,7 +172,7 @@ npm install
 ## 6. Environment Variables
 
 ### Backend (`server/.env`)
-Copy `server/.env.example` to `server/.env`:
+Copy `server/.env.example` to `server/.env` (for local MySQL installations):
 ```env
 PORT=5000
 NODE_ENV=development
@@ -186,7 +186,22 @@ JWT_SECRET=your_super_secret_jwt_key_change_in_production_min_32_chars
 CLIENT_ORIGIN=http://localhost:5173
 LOG_LEVEL=info
 ```
-*(When `NODE_ENV=test` is set during test runs, `server/src/config/db.js` automatically connects to `notes_app_test` so production data in `notes_app` is never modified).*
+*(When using Docker Compose (`docker-compose.yml`), set `DB_USER=notes_user` and `DB_PASSWORD=notes_password` for runtime, or `DB_MIGRATION_USER=root` and `DB_MIGRATION_PASSWORD=rootpassword` when running `npm run db:migrate`. When `NODE_ENV=test` is set during test runs, `server/src/config/db.js` automatically connects to `notes_app_test` so production data in `notes_app` is never modified).*
+
+### Run Notes Schema Migration (Setup & Upgrades)
+After configuring `server/.env`, run the migration from `server/` before starting the API (and also in test mode for `DB_TEST_NAME` before integration tests):
+```powershell
+cd ../server
+npm run db:migrate
+
+$previousNodeEnv = $env:NODE_ENV
+try {
+  $env:NODE_ENV = "test"
+  npm run db:migrate
+} finally {
+  $env:NODE_ENV = $previousNodeEnv
+}
+```
 
 ### Frontend (`client/.env`)
 Copy `client/.env.example` to `client/.env`:

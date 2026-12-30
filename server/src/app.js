@@ -11,9 +11,34 @@ const AppError = require('./utils/AppError');
 const app = express();
 app.disable('x-powered-by');
 
+const devOrigins = process.env.NODE_ENV === 'production' && process.env.CLIENT_ORIGIN
+  ? []
+  : [
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'http://127.0.0.1:5173',
+      'http://127.0.0.1:5174',
+    ];
+
+const allowedOrigins = [
+  process.env.CLIENT_ORIGIN,
+  ...devOrigins,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    /**
+     * @param {string | undefined} origin
+     * @param {(err: Error | null, allow?: boolean) => void} callback
+     * @returns {void}
+     */
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('CORS origin not allowed'));
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'X-Expected-User-Id'],

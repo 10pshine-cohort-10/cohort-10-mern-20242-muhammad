@@ -2,7 +2,6 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { FileText, Plus } from 'lucide-react';
 import NoteCard from './NoteCard';
-import Spinner from '../common/Spinner';
 import Button from '../common/Button';
 
 /** @typedef {import('../../services/notesService').NoteItem} NoteItem */
@@ -10,6 +9,7 @@ import Button from '../common/Button';
  * @typedef {Object} NoteListProps
  * @property {NoteItem[]} [notes]
  * @property {boolean} [loading]
+ * @property {'grid' | 'list'} [viewMode]
  * @property {(id: number | string) => void} [onDelete]
  * @property {(id: number | string, current: boolean, revision: number) => void} [onPin]
  * @property {(id: number | string, current: boolean, revision: number) => void} [onFavorite]
@@ -18,12 +18,54 @@ import Button from '../common/Button';
  * @property {boolean} [canMutateFlags]
  */
 
+const SKELETON_ITEMS = [1, 2, 3, 4, 5, 6];
+
 /** @param {NoteListProps} props */
-const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, onNoteClick, onCreateNote, canMutateFlags = false }) => {
+const NoteList = ({
+  notes = [],
+  loading = false,
+  viewMode = 'grid',
+  onDelete,
+  onPin,
+  onFavorite,
+  onNoteClick,
+  onCreateNote,
+  canMutateFlags = false,
+}) => {
   if (loading) {
     return (
-      <div className="py-16">
-        <Spinner size="lg" />
+      <div
+        role="status"
+        aria-label="Loading notes"
+        className={
+          viewMode === 'list'
+            ? 'flex flex-col gap-3'
+            : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+        }
+      >
+        {SKELETON_ITEMS.map((item) => (
+          <div
+            key={item}
+            className="p-5 rounded-xl border border-subtle bg-surface shadow-card animate-pulse space-y-3"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="h-4 w-2/3 rounded bg-canvas" />
+              <div className="h-4 w-10 rounded bg-canvas" />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-5 w-16 rounded-md bg-canvas" />
+              <div className="h-5 w-12 rounded-md bg-canvas" />
+            </div>
+            <div className="space-y-2 pt-1">
+              <div className="h-3 w-full rounded bg-canvas" />
+              <div className="h-3 w-5/6 rounded bg-canvas" />
+            </div>
+            <div className="pt-3 border-t border-subtle flex items-center justify-between">
+              <div className="h-3 w-20 rounded bg-canvas" />
+              <div className="h-3 w-6 rounded bg-canvas" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -51,11 +93,18 @@ const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, on
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div
+      className={
+        viewMode === 'list'
+          ? 'flex flex-col gap-3'
+          : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+      }
+    >
       {notes.map((note) => (
         <NoteCard
           key={note.id}
           note={note}
+          viewMode={viewMode}
           onDelete={onDelete}
           onPin={onPin}
           onFavorite={onFavorite}
@@ -70,6 +119,7 @@ const NoteList = ({ notes = [], loading = false, onDelete, onPin, onFavorite, on
 NoteList.propTypes = {
   notes: PropTypes.arrayOf(PropTypes.object),
   loading: PropTypes.bool,
+  viewMode: PropTypes.oneOf(['grid', 'list']),
   onDelete: PropTypes.func,
   onPin: PropTypes.func,
   onFavorite: PropTypes.func,

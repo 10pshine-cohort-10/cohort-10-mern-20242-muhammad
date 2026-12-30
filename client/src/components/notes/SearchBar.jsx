@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { Search, X, Pin, Star } from 'lucide-react';
+import { Search, X, Pin, Star, LayoutGrid, List } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 
 /**
@@ -24,6 +24,8 @@ import { useDebounce } from '../../hooks/useDebounce';
  * @property {(payload: SearchFilterPayload) => void} onFilterChange
  * @property {SearchFilterOption} [activeFilter]
  * @property {(filter: SearchFilterOption) => void} [onFilterSelect]
+ * @property {'grid' | 'list'} [viewMode]
+ * @property {(mode: 'grid' | 'list') => void} [onViewModeChange]
  */
 
 /**
@@ -31,7 +33,13 @@ import { useDebounce } from '../../hooks/useDebounce';
  * @param {SearchBarProps} props
  * @returns {JSX.Element}
  */
-const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => {
+const SearchBar = ({
+  onFilterChange,
+  activeFilter = 'all',
+  onFilterSelect,
+  viewMode = 'grid',
+  onViewModeChange,
+}) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState(/** @type {SearchSortOption} */ ('newest'));
   const pinnedOnly = activeFilter === 'pinned';
@@ -100,6 +108,39 @@ const SearchBar = ({ onFilterChange, activeFilter = 'all', onFilterSelect }) => 
             <option value="created_asc" className="bg-surface text-primary">Created (Oldest)</option>
             <option value="title" className="bg-surface text-primary">Title (A-Z)</option>
           </select>
+
+          {onViewModeChange && (
+            <div className="inline-flex p-0.5 rounded-lg border border-subtle bg-canvas" role="group" aria-label="View layout">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('grid')}
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                className={`p-1.5 rounded-md transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:text-primary'
+                }`}
+              >
+                <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange('list')}
+                aria-label="List view"
+                aria-pressed={viewMode === 'list'}
+                title="List view"
+                className={`p-1.5 rounded-md transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:text-primary'
+                }`}
+              >
+                <List size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -149,6 +190,8 @@ SearchBar.propTypes = {
   onFilterChange: PropTypes.func,
   activeFilter: PropTypes.oneOf(['all', 'pinned', 'favorite']),
   onFilterSelect: PropTypes.func,
+  viewMode: PropTypes.oneOf(['grid', 'list']),
+  onViewModeChange: PropTypes.func,
 };
 
 export default SearchBar;
