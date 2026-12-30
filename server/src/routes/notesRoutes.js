@@ -48,17 +48,16 @@ const requireExpectedRevision = (req, res, next) => {
   return next();
 };
 
-/** @type {import('express').RequestHandler} */
-const useStructuredImport = (req, res, next) => {
-  res.locals.importMode = 'structured';
-  return next();
-};
-
 /** @type {import('express').Router} */
 const versionedRouter = Router();
 versionedRouter.use(protect);
+versionedRouter.use((req, res, next) => {
+  /** @type {import('express').Request & { isVersionedNotesRoute?: boolean }} */ (req).isVersionedNotesRoute = true;
+  res.locals.importMode = 'structured';
+  next();
+});
 versionedRouter.get('/', noteListValidation, validate, getAllNotes);
-versionedRouter.post('/import', requireExpectedAccount, useStructuredImport, importNote);
+versionedRouter.post('/import', requireExpectedAccount, importNote);
 versionedRouter.post('/', requireExpectedAccount, noteValidation, validate, createNote);
 versionedRouter.get('/:id/export', exportNote);
 versionedRouter.get('/:id', getNoteById);

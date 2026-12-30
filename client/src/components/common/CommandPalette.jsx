@@ -10,7 +10,7 @@ const FOCUSABLE_SELECTOR =
 const normalizeSearchText = (value = '') => value
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
-  .toLocaleLowerCase();
+  .toLowerCase();
 
 /**
  * @typedef {Object} CommandNoteItem
@@ -226,7 +226,9 @@ const CommandPalette = ({ isOpen, onClose, notes = [], onNewNote, onQueryChange 
           )}
         </div>
         <span id="command-palette-active-item" className="sr-only" aria-live="polite" aria-atomic="true">
-          {items[activeIndex] ? `Selected: ${items[activeIndex].label}` : 'No result selected'}
+          {items[activeIndex]
+            ? `Selected ${activeIndex + 1} of ${items.length}: ${items[activeIndex].label}`
+            : 'No result selected'}
         </span>
       </div>
     </div>

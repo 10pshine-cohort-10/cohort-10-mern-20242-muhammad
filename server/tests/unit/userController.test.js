@@ -293,7 +293,7 @@ describe('userController (Unit Tests)', () => {
            * @param {(connection: import('mysql2/promise').PoolConnection) => Promise<unknown>} callback
            * @returns {Promise<unknown>}
            */
-          async (callback) =>
+          (callback) =>
             callback(/** @type {import('mysql2/promise').PoolConnection} */ (
               /** @type {unknown} */ (fakeConn)
             ))
