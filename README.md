@@ -31,7 +31,7 @@ The Notes Management Application enables authenticated users to create, format, 
    - Sort notes by Newest First, Oldest First (`?sort=oldest`), Created Date (`?sort=created_desc`), or Title A–Z (`?sort=title`).
 4. **Export, Import & Real-Time Event Architecture:**
    - **Export:** Download any owned note as `.txt`, `.md`, or `.pdf` (`GET /api/notes/:id/export?format=txt|md|pdf`).
-   - **Import:** Upload `.txt`, `.md`, `.html`, or `.json` files (`POST /api/v2/notes/import` for account-bound structured import; `POST /api/notes/import` for legacy literal import).
+   - **Import:** Import `.txt`, `.md`, `.html`, or `.json` notes via JSON body (`{ filename, content }`) (`POST /api/v2/notes/import` for account-bound structured import; `POST /api/notes/import` for legacy literal import).
    - **Real-Time Adapter:** Authenticated user-scoped event emitter & Socket.IO room adapter (`server/src/utils/realtime.js`) with verified JWT/cookie room admission, token expiry disconnect timers, and isolated subscriber error handling.
 5. **Modern Workspace UI & Accessibility:**
    - Editorial split-screen Auth layout, Dark & Light theme toggle, clickable Dashboard KPI stat cards, **Grid / List view toggle**, and skeleton shimmer loaders.
@@ -326,7 +326,7 @@ The project includes [sonar-project.properties](sonar-project.properties) pre-co
 
 ## 10. API Documentation
 
-All API responses follow the consistent JSON envelope:
+All JSON API responses follow the consistent JSON envelope (except `GET /api/notes/:id/export`, which returns a binary/text file attachment on `200`):
 ```json
 {
   "success": true,
@@ -358,9 +358,9 @@ All API responses follow the consistent JSON envelope:
 | `PUT` | `/api/notes/:id` | Yes | Update an owned note | `200`, `400`, `401`, `404`, `409` |
 | `PUT` | `/api/v2/notes/:id` | Yes | Revision-guarded update requiring `expected_revision` (and optional conditional flag guards) | `200`, `400`, `401`, `404`, `409` |
 | `DELETE` | `/api/notes/:id` | Yes | Permanently delete an owned note | `200`, `401`, `404` |
-| `GET` | `/api/notes/:id/export` | Yes | Export an owned note as `.txt`, `.md`, or `.pdf` (`?format=txt\|md\|pdf`) | `200`, `400`, `401`, `404` |
-| `POST` | `/api/notes/import` | Yes | Legacy literal text import (preserves lines as escaped text) | `201`, `400`, `401` |
-| `POST` | `/api/v2/notes/import` | Yes | Account-bound structured import (`.txt`, `.md`, `.html`, `.json`) requiring `X-Expected-User-Id` | `201`, `400`, `401`, `409` |
+| `GET` | `/api/notes/:id/export` | Yes | Export an owned note as `.txt`, `.md`, or `.pdf` (`?format=txt\|md\|pdf`). Returns a file buffer attachment with `Content-Type` and `Content-Disposition` headers (not a JSON envelope) on `200`. | `200`, `400`, `401`, `404` |
+| `POST` | `/api/notes/import` | Yes | Legacy literal text import accepting a JSON body `{ filename?, content }` (not multipart upload); preserves lines as escaped text | `201`, `400`, `401` |
+| `POST` | `/api/v2/notes/import` | Yes | Account-bound structured import (`.txt`, `.md`, `.html`, `.json`) accepting a JSON body `{ filename?, content }` (not multipart upload) and requiring `X-Expected-User-Id` | `201`, `400`, `401`, `409` |
 
 ### User Profile Endpoints (`/api/users`)
 | Method | Endpoint | Auth | Description | Status Codes |
