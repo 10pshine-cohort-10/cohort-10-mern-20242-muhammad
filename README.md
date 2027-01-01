@@ -360,7 +360,7 @@ All JSON API responses follow the consistent JSON envelope (except `GET /api/not
 | `DELETE` | `/api/notes/:id` | Yes | Permanently delete an owned note | `200`, `401`, `404` |
 | `GET` | `/api/notes/:id/export` | Yes | Export an owned note as `.txt`, `.md`, or `.pdf` (`?format=txt\|md\|pdf`). Returns a file buffer attachment with `Content-Type` and `Content-Disposition` headers (not a JSON envelope) on `200`. | `200`, `400`, `401`, `404` |
 | `POST` | `/api/notes/import` | Yes | Legacy literal text import accepting a JSON body `{ filename?, content }` (not multipart upload); preserves lines as escaped text | `201`, `400`, `401` |
-| `POST` | `/api/v2/notes/import` | Yes | Account-bound structured import (`.txt`, `.md`, `.html`, `.json`) accepting a JSON body `{ filename?, content }` (not multipart upload) and requiring `X-Expected-User-Id` | `201`, `400`, `401`, `409` |
+| `POST` | `/api/v2/notes/import` | Yes | Account-bound import accepting a JSON body `{ filename, content }` (not multipart upload) and requiring `X-Expected-User-Id`. Provide `filename` with a matching extension (`.txt`, `.md`, `.html`, `.json`) for structured parsing; if `filename` is omitted, `content` is imported as literal text without structured metadata (`category`, `tags`). | `201`, `400`, `401`, `409` |
 
 ### User Profile Endpoints (`/api/users`)
 | Method | Endpoint | Auth | Description | Status Codes |
